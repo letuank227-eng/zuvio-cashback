@@ -1360,3 +1360,35 @@ select:focus {
   border-radius: 12px;
   font-size: 13px;
 }
+
+/* Loading state for async action buttons (dimmed + rotating dotted circle) */
+.btn.is-loading,
+.btn:disabled {
+  opacity: 0.62;
+  cursor: wait;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-dots-spinner {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: z-spin 0.85s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes z-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

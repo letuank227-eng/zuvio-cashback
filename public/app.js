@@ -1,3 +1,34 @@
+const DOTS_SPINNER_SVG = `<span class="btn-dots-spinner" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="3" r="2.2" opacity="1"/><circle cx="18.36" cy="5.64" r="2" opacity="0.88"/><circle cx="21" cy="12" r="1.9" opacity="0.75"/><circle cx="18.36" cy="18.36" r="1.8" opacity="0.62"/><circle cx="12" cy="21" r="1.7" opacity="0.5"/><circle cx="5.64" cy="18.36" r="1.6" opacity="0.38"/><circle cx="3" cy="12" r="1.5" opacity="0.26"/><circle cx="5.64" cy="5.64" r="1.4" opacity="0.16"/></svg></span>`;
+
+function setButtonLoading(btn, isLoading, loadingText) {
+  if (!btn) return;
+  if (isLoading) {
+    if (!btn.dataset.origHtml) {
+      btn.dataset.origHtml = btn.innerHTML;
+    }
+    btn.disabled = true;
+    btn.classList.add('is-loading');
+    const label = loadingText || btn.textContent.trim();
+    btn.innerHTML = `${DOTS_SPINNER_SVG}<span>${escapeHtml(label)}</span>`;
+  } else {
+    btn.disabled = false;
+    btn.classList.remove('is-loading');
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+  }
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 const state = {
   userId: null,
   token: localStorage.getItem('hoantien_token') || '',
@@ -713,9 +744,7 @@ async function searchTikTok() {
         }
         const productUrl = btn.dataset.url;
         if (!productUrl) return;
-        const originalText = btn.textContent;
-        btn.textContent = 'Đang tạo link...';
-        btn.disabled = true;
+        setButtonLoading(btn, true, 'Đang tạo link...');
         try {
           const data = await apiFetch('/api/links/generate', {
             method: 'POST',
@@ -723,15 +752,15 @@ async function searchTikTok() {
           });
           const targetUrl = data.shortAffUrl || productUrl;
           window.open(targetUrl, '_blank', 'noopener,noreferrer');
+          setButtonLoading(btn, false);
+          const origHtml = btn.innerHTML;
           btn.textContent = 'Đã mở link ✓';
           setTimeout(() => {
-            btn.textContent = originalText;
-            btn.disabled = false;
+            btn.innerHTML = origHtml;
           }, 2000);
-          } catch {
+        } catch {
           alert('Hệ thống đang bận, vui lòng chờ 5-10 giây rồi bấm lại.');
-          btn.textContent = originalText;
-          btn.disabled = false;
+          setButtonLoading(btn, false);
         }
       });
     });
@@ -811,6 +840,8 @@ document.getElementById('link-form').addEventListener('submit', async (e) => {
     return;
   }
 
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  setButtonLoading(submitBtn, true, 'Đang tạo link...');
   try {
     const data = await apiFetch('/api/links/generate', {
       method: 'POST',
@@ -833,6 +864,8 @@ document.getElementById('link-form').addEventListener('submit', async (e) => {
   } catch (err) {
     errBox.textContent = err.message;
     errBox.classList.remove('hidden');
+  } finally {
+    setButtonLoading(submitBtn, false);
   }
 });
 
@@ -876,6 +909,8 @@ document.getElementById('withdraw-form').addEventListener('submit', async (e) =>
     fb.classList.remove('hidden');
     return;
   }
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  setButtonLoading(submitBtn, true, 'Đang gửi yêu cầu...');
   try {
     await apiFetch('/api/withdrawals', {
       method: 'POST',
@@ -889,6 +924,8 @@ document.getElementById('withdraw-form').addEventListener('submit', async (e) =>
     fb.className = 'alert alert-error';
     fb.textContent = err.message;
     fb.classList.remove('hidden');
+  } finally {
+    setButtonLoading(submitBtn, false);
   }
 });
 
@@ -947,8 +984,7 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
   if (!pendingBankPayload || !/^\d{6}$/.test(pin)) return;
 
   const confirmBtn = document.getElementById('btn-confirm-pin');
-  confirmBtn.disabled = true;
-  confirmBtn.textContent = 'Đang lưu...';
+  setButtonLoading(confirmBtn, true, 'Đang lưu...');
   pinFb.classList.add('hidden');
 
   try {
@@ -970,7 +1006,7 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
     renderPinDots('');
     document.getElementById('pin-hidden-input').focus();
   } finally {
-    confirmBtn.textContent = 'Xác nhận & Lưu';
+    setButtonLoading(confirmBtn, false);
     confirmBtn.disabled = document.getElementById('pin-hidden-input').value.length !== 6;
   }
 });
@@ -1014,7 +1050,9 @@ document.getElementById('auth-tab-register').addEventListener('click', () => swi
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fb = document.getElementById('login-feedback');
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
   fb.classList.add('hidden');
+  setButtonLoading(submitBtn, true, 'Đang đăng nhập...');
   try {
     const res = await apiFetch('/api/auth/login', {
       method: 'POST',
@@ -1035,6 +1073,8 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     fb.className = 'alert alert-error';
     fb.textContent = err.message;
     fb.classList.remove('hidden');
+  } finally {
+    setButtonLoading(submitBtn, false);
   }
 });
 
@@ -1201,6 +1241,8 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     return;
   }
 
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  setButtonLoading(submitBtn, true, 'Đang xử lý...');
   try {
     const referralCode = document.getElementById('reg-referral').value.trim().toUpperCase();
     await requestRegistrationOtp({
@@ -1214,6 +1256,8 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     fb.className = 'alert alert-error';
     fb.textContent = err.message;
     fb.classList.remove('hidden');
+  } finally {
+    setButtonLoading(submitBtn, false);
   }
 });
 
