@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ZUVIO Admin — Quản trị hệ thống &amp; Giám sát STK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .admin-shell { max-width: 1280px; margin: 0 auto; padding: 20px; }
+    .admin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .admin-kpi { background: #fff; border: 1px solid #f1e4dc; border-radius: 16px; padding: 16px; box-shadow: 0 4px 16px rgba(15,23,42,0.04); }
+    .admin-kpi .kpi-label { font-size: 12px; color: #64748b; font-weight: 600; margin-bottom: 6px; }
+    .admin-kpi .kpi-value { font-size: 22px; font-weight: 800; color: #0f172a; }
+    .admin-kpi .kpi-sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+    .admin-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .admin-tab-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; font-weight: 600; font-size: 13px; cursor: pointer; color: #334155; }
+    .admin-tab-btn.active { background: #ff5722; color: #fff; border-color: #ff5722; }
+    .table-wrap { overflow-x: auto; border: 1px solid #f1e4dc; border-radius: 14px; background: #fff; }
+    table.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.admin-table th { text-align: left; padding: 11px 12px; background: #fff7ed; color: #7c2d12; font-weight: 700; border-bottom: 1px solid #fed7aa; white-space: nowrap; }
+    table.admin-table td { padding: 11px 12px; border-bottom: 1px solid #f8fafc; vertical-align: top; }
+    table.admin-table tr:hover td { background: #fffaf7; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .admin-panel { display: none; }
+    .admin-panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <!-- Admin Key Gate -->
+  <section id="admin-auth-gate" class="auth-overlay">
+    <div class="auth-card" style="max-width:440px">
+      <div class="auth-brand" style="display:flex;align-items:center;gap:12px">
+        <img class="brand-logo-img" src="/logo.png" alt="ZUVIO Logo" />
+        <div>
+          <span class="brand-name">ZUVIO <span class="badge" style="background:#111827;color:#fff;font-size:11px">ADMIN</span></span>
+          <span class="brand-sub" style="display:block">Trang quản trị &amp; giám sát STK / số dư</span>
+        </div>
+      </div>
+
+      <h3 style="margin:12px 0 6px">Đăng nhập Quản trị viên</h3>
+      <p class="muted" style="font-size:13px;margin:0 0 14px">
+        Nhập khóa quản trị (<code>API_ADMIN_KEY</code>) để xem toàn bộ chỉ số hệ thống, STK ngân hàng của người dùng và nhật ký can thiệp số dư.
+      </p>
+
+      <form id="admin-login-form" class="stack-form">
+        <label>
+          Mã khóa Admin (x-admin-key)
+          <input id="admin-key-input" type="password" required placeholder="Nhập API_ADMIN_KEY" />
+        </label>
+        <div id="admin-login-error" class="alert alert-error hidden"></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Vào trang Quản trị</button>
+      </form>
+
+      <div style="margin-top:14px;text-align:center">
+        <a href="/" class="muted" style="font-size:13px">← Quay lại trang người dùng ZUVIO</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Admin Portal -->
+  <div id="admin-main" class="hidden">
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="brand">
+          <img class="brand-logo-img" src="/logo.png" alt="ZUVIO Logo" />
+          <div>
+            <span class="brand-name">ZUVIO Admin</span>
+            <span class="brand-sub" style="display:block">Giám sát chỉ số · STK · Rút tiền · Nhật ký</span>
+          </div>
+        </div>
+        <div class="header-actions" style="display:flex;align-items:center;gap:10px">
+          <button id="btn-admin-refresh" class="btn btn-ghost" type="button">↻ Làm mới dữ liệu</button>
+          <a href="/" class="btn btn-ghost" style="text-decoration:none">Xem App khách</a>
+          <button id="btn-admin-logout" class="btn btn-ghost" type="button" style="color:#dc2626">Đăng xuất</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-shell">
+      <div id="admin-security-banner" class="alert alert-error hidden" style="margin-bottom:16px"></div>
+
+      <!-- KPI Overview -->
+      <section class="admin-kpi-grid" id="admin-kpi-grid">
+        <div class="admin-kpi">
+          <div class="kpi-label">Tổng người dùng</div>
+          <div class="kpi-value" id="kpi-users">0</div>
+          <div class="kpi-sub" id="kpi-users-sub">0 đã nhập STK · 0 đã cài PIN</div>
+        </div>
+        <div class="admin-kpi">
+          <div class="kpi-label">Số dư toàn hệ thống</div>
+          <div class="kpi-value" id="kpi-balances" style="color:#ea580c">0 ₫</div>
+          <div class="kpi-sub" id="kpi-balances-sub">Khả dụng: 0 ₫ · Chờ duyệt: 0 ₫</div>
+        </div>
+        <div class="admin-kpi">
+          <div class="kpi-label">Đơn hàng &amp; Lợi nhuận (20%)</div>
+          <div class="kpi-value" id="kpi-orders" style="color:#15803d">0 ₫</div>
+          <div class="kpi-sub" id="kpi-orders-sub">0 đơn duyệt · 0 chờ duyệt</div>
+        </div>
+        <div class="admin-kpi">
+          <div class="kpi-label">Rút tiền &amp; Thưởng GT</div>
+          <div class="kpi-value" id="kpi-withdrawals" style="color:#1d4ed8">0 ₫</div>
+          <div class="kpi-sub" id="kpi-withdrawals-sub">0 chờ chuyển · 0 đã trả</div>
+        </div>
+        <div class="admin-kpi">
+          <div class="kpi-label">Cảnh báo STK / Tên chủ TK</div>
+          <div class="kpi-value" id="kpi-alerts" style="color:#b91c1c">0</div>
+          <div class="kpi-sub" id="kpi-alerts-sub">0 trùng STK · 0 lệch tên</div>
+        </div>
+      </section>
+
+      <!-- Admin Navigation Tabs -->
+      <div class="admin-tabs">
+        <button class="admin-tab-btn active" data-admin-tab="users" type="button">👥 Người dùng &amp; STK Ngân hàng</button>
+        <button class="admin-tab-btn" data-admin-tab="withdrawals" type="button">💸 Lệnh rút tiền</button>
+        <button class="admin-tab-btn" data-admin-tab="orders" type="button">🧾 Đơn hàng hoàn tiền</button>
+        <button class="admin-tab-btn" data-admin-tab="logs" type="button">🛡️ Nhật ký STK &amp; Can thiệp số dư</button>
+      </div>
+
+      <!-- TAB: USERS & STK -->
+      <section id="admin-tab-users" class="admin-panel active">
+        <div class="card">
+          <div class="section-head" style="gap:12px;flex-wrap:wrap">
+            <div>
+              <h3 style="margin:0 0 2px">Danh sách người dùng &amp; Số tài khoản (STK)</h3>
+              <p class="muted" style="margin:0;font-size:13px">Theo dõi toàn bộ STK đã liên kết, phát hiện trùng STK/lệch tên và điều chỉnh số dư có ghi nhật ký.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input id="admin-user-search" type="search" placeholder="Tìm tên, SĐT, email, STK..." style="min-width:230px;padding:8px 12px;border-radius:10px;border:1px solid #e2e8f0" />
+              <select id="admin-user-filter" style="padding:8px 12px;border-radius:10px;border:1px solid #e2e8f0">
+                <option value="all">Tất cả tài khoản</option>
+                <option value="with-bank">Đã liên kết STK</option>
+                <option value="alerts">Chỉ hiện cảnh báo (trùng STK / lệch tên)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>ID / Mã</th>
+                  <th>Người dùng</th>
+                  <th>Ngân hàng &amp; STK</th>
+                  <th>Chủ tài khoản</th>
+                  <th>Chờ duyệt</th>
+                  <th>Khả dụng</th>
+                  <th>Cảnh báo</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody">
+                <tr><td colspan="8" class="muted">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: WITHDRAWALS -->
+      <section id="admin-tab-withdrawals" class="admin-panel">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3 style="margin:0 0 2px">Quản lý lệnh rút tiền</h3>
+              <p class="muted" style="margin:0;font-size:13px">Kiểm tra STK nhận tiền và xác nhận đã chuyển khoản hoặc hủy hoàn lại số dư.</p>
+            </div>
+            <select id="admin-withdrawal-filter" style="padding:8px 12px;border-radius:10px;border:1px solid #e2e8f0">
+              <option value="">Tất cả trạng thái</option>
+              <option value="REQUESTED">Đang chờ chuyển</option>
+              <option value="PAID">Đã chuyển thành công</option>
+              <option value="CANCELLED">Đã hủy</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Mã lệnh</th>
+                  <th>Người dùng</th>
+                  <th>Ngân hàng &amp; STK nhận</th>
+                  <th>Số tiền rút</th>
+                  <th>Trạng thái</th>
+                  <th>Thời gian</th>
+                  <th>Xử lý</th>
+                </tr>
+              </thead>
+              <tbody id="admin-withdrawals-tbody">
+                <tr><td colspan="7" class="muted">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ORDERS -->
+      <section id="admin-tab-orders" class="admin-panel">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3 style="margin:0 0 2px">Tất cả đơn hàng hoàn tiền</h3>
+              <p class="muted" style="margin:0;font-size:13px">Theo dõi hoa hồng tổng, phần hoàn cho khách (80%) và lợi nhuận giữ lại (20%).</p>
+            </div>
+            <select id="admin-order-filter" style="padding:8px 12px;border-radius:10px;border:1px solid #e2e8f0">
+              <option value="">Tất cả đơn hàng</option>
+              <option value="PENDING">Đang chờ duyệt</option>
+              <option value="APPROVED">Đã duyệt</option>
+              <option value="REJECTED">Đã hủy</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Người dùng (Sub_id)</th>
+                  <th>Giá trị đơn</th>
+                  <th>Hoa hồng tổng</th>
+                  <th>Hoàn khách (80%)</th>
+                  <th>Lợi nhuận (20%)</th>
+                  <th>Trạng thái</th>
+                  <th>Cập nhật</th>
+                </tr>
+              </thead>
+              <tbody id="admin-orders-tbody">
+                <tr><td colspan="8" class="muted">Đang tải dữ liệu...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: AUDIT LOGS -->
+      <section id="admin-tab-logs" class="admin-panel">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3 style="margin:0 0 2px">Nhật ký nhập STK &amp; Can thiệp số dư</h3>
+              <p class="muted" style="margin:0;font-size:13px">Ghi nhận tự động mọi lần thay đổi STK ngân hàng, điều chỉnh số dư thủ công và duyệt lệnh rút tiền.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Thời gian</th>
+                  <th>Người dùng</th>
+                  <th>Hành động</th>
+                  <th>Người thực hiện</th>
+                  <th>Chi tiết thay đổi</th>
+                </tr>
+              </thead>
+              <tbody id="admin-logs-tbody">
+                <tr><td colspan="5" class="muted">Chưa có nhật ký nào.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Customer Detail & Activity Modal -->
+  <div id="user-detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:940px;width:95vw;max-height:90vh;overflow-y:auto">
+      <div class="section-head" style="margin-bottom:10px">
+        <div>
+          <h3 id="detail-user-title" style="margin:0 0 2px">Chi tiết khách hàng</h3>
+          <p id="detail-user-sub" class="muted" style="margin:0;font-size:13px">---</p>
+        </div>
+        <button id="btn-close-detail" class="btn-close" type="button">✕</button>
+      </div>
+
+      <!-- Date Range Filter -->
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;padding:12px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;margin-bottom:14px">
+        <label style="font-size:12px;font-weight:600;display:flex;flex-direction:column;gap:4px">
+          Từ ngày
+          <input id="detail-date-from" type="date" style="padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff" />
+        </label>
+        <label style="font-size:12px;font-weight:600;display:flex;flex-direction:column;gap:4px">
+          Đến ngày
+          <input id="detail-date-to" type="date" style="padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff" />
+        </label>
+        <button id="btn-detail-filter" class="btn btn-primary" type="button" style="padding:8px 14px;font-size:13px">Lọc theo ngày</button>
+        <button id="btn-detail-reset" class="btn btn-ghost" type="button" style="padding:8px 14px;font-size:13px">Xem tất cả</button>
+      </div>
+
+      <!-- Summary Pills -->
+      <div id="detail-summary-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px">
+        <div class="admin-kpi" style="padding:10px 12px">
+          <div class="kpi-label">Số đơn hàng</div>
+          <div class="kpi-value" id="detail-sum-orders" style="font-size:18px">0</div>
+        </div>
+        <div class="admin-kpi" style="padding:10px 12px">
+          <div class="kpi-label">Tổng giá trị đơn</div>
+          <div class="kpi-value" id="detail-sum-amount" style="font-size:18px">0 ₫</div>
+        </div>
+        <div class="admin-kpi" style="padding:10px 12px">
+          <div class="kpi-label">Hoàn khách (80%)</div>
+          <div class="kpi-value text-success" id="detail-sum-cashback" style="font-size:18px">0 ₫</div>
+        </div>
+        <div class="admin-kpi" style="padding:10px 12px">
+          <div class="kpi-label">Lợi nhuận (20%)</div>
+          <div class="kpi-value" id="detail-sum-profit" style="font-size:18px;color:#1d4ed8">0 ₫</div>
+        </div>
+        <div class="admin-kpi" style="padding:10px 12px">
+          <div class="kpi-label">Link sản phẩm đã tạo</div>
+          <div class="kpi-value" id="detail-sum-links" style="font-size:18px;color:#ea580c">0</div>
+        </div>
+      </div>
+
+      <h4 style="margin:0 0 8px">🧾 Đơn hàng đã ghi nhận</h4>
+      <div class="table-wrap" style="margin-bottom:16px">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Mã đơn</th>
+              <th>Nền tảng / Sub_id</th>
+              <th>Giá trị đơn</th>
+              <th>Hoa hồng / Hoàn khách</th>
+              <th>Trạng thái</th>
+              <th>Ngày ghi nhận</th>
+            </tr>
+          </thead>
+          <tbody id="detail-orders-tbody">
+            <tr><td colspan="6" class="muted">Không có đơn hàng nào.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4 style="margin:0 0 8px">🛒 Sản phẩm &amp; Nền tảng khách đã bấm mua (Tracking Links)</h4>
+      <div class="table-wrap">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Nền tảng</th>
+              <th>Link sản phẩm khách dán</th>
+              <th>Ngày giờ tạo</th>
+              <th>Mở xem</th>
+            </tr>
+          </thead>
+          <tbody id="detail-links-tbody">
+            <tr><td colspan="4" class="muted">Khách chưa tạo link sản phẩm nào.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Adjust Balance Modal -->
+  <div id="adjust-balance-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:460px">
+      <div class="section-head" style="margin-bottom:8px">
+        <h3 style="margin:0">Điều chỉnh số dư (Có ghi nhật ký)</h3>
+        <button id="btn-close-adjust" class="btn-close" type="button">✕</button>
+      </div>
+      <p id="adjust-user-info" class="muted" style="font-size:13px;margin:0 0 12px">---</p>
+      <form id="adjust-balance-form" class="stack-form">
+        <input id="adjust-user-id" type="hidden" />
+        <label>
+          Cộng / trừ Tiền chờ duyệt (₫) — nhập số âm để trừ
+          <input id="adjust-pending-delta" type="number" step="1000" value="0" />
+        </label>
+        <label>
+          Cộng / trừ Số dư khả dụng (₫) — nhập số âm để trừ
+          <input id="adjust-available-delta" type="number" step="1000" value="0" />
+        </label>
+        <label>
+          Lý do can thiệp (bắt buộc lưu nhật ký)
+          <input id="adjust-reason" type="text" required minlength="3" placeholder="Ví dụ: Bù hoàn tiền đơn lỗi / Thu hồi gian lận" />
+        </label>
+        <div id="adjust-feedback" class="alert hidden"></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Xác nhận &amp; Ghi nhật ký</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

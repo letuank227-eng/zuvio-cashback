@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ZUVIO — Mua Sắm Hoàn Tiền Mỗi Ngày</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- AUTH SCREEN (LOGIN / REGISTER) -->
+  <section id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-brand" style="justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:12px">
+          <img class="brand-logo-img" src="/logo.png" alt="ZUVIO Logo" />
+          <img class="brand-wordmark" src="/brand-zuvio.png" alt="ZUVIO" />
+        </div>
+        <button id="btn-back-to-app" class="btn btn-ghost" type="button" style="padding:7px 12px;font-size:12px">
+          ← Xem app
+        </button>
+      </div>
+
+      <div id="auth-gate-notice" class="alert hidden" style="background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;margin-top:0;margin-bottom:14px"></div>
+
+      <div class="auth-tabs">
+        <button id="auth-tab-login" class="auth-tab active" type="button">Đăng nhập</button>
+        <button id="auth-tab-register" class="auth-tab" type="button">Đăng ký tài khoản</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="stack-form">
+        <label>
+          Email
+          <input id="login-email" type="email" required placeholder="nhapemail@gmail.com" />
+        </label>
+        <label>
+          Mật khẩu
+          <input id="login-password" type="password" required placeholder="Nhập mật khẩu" />
+        </label>
+        <div id="login-feedback" class="alert hidden"></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Đăng nhập</button>
+        <button id="btn-quick-test-login" class="btn btn-ghost" type="button" style="width:100%">
+          Đăng nhập nhanh tài khoản test (user@hoantien.vn)
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="stack-form hidden">
+        <label>
+          Họ và tên (tự động viết hoa không dấu để đối chiếu ngân hàng)
+          <input id="reg-fullname" type="text" required minlength="2" placeholder="NGUYEN VAN A" />
+        </label>
+        <label>
+          Số điện thoại
+          <input id="reg-phone" type="tel" inputmode="numeric" required pattern="0[35789][0-9]{8}" placeholder="0912345678" />
+        </label>
+        <label>
+          Email
+          <input id="reg-email" type="email" required placeholder="nhapemail@gmail.com" />
+        </label>
+        <label>
+          Mật khẩu (tối thiểu 6 ký tự)
+          <input id="reg-password" type="password" required minlength="6" placeholder="Tạo mật khẩu" />
+        </label>
+        <label>
+          Nhập lại mật khẩu
+          <input id="reg-password-confirm" type="password" required minlength="6" placeholder="Nhập lại mật khẩu" />
+        </label>
+        <label>
+          Mã giới thiệu (nếu có)
+          <input id="reg-referral" type="text" maxlength="32" placeholder="Ví dụ: ZVU1001" style="text-transform:uppercase" />
+        </label>
+        <div id="register-feedback" class="alert hidden"></div>
+        <button class="btn btn-primary" type="submit" style="width:100%">Đăng ký</button>
+      </form>
+
+      <div class="auth-trust">
+        <span>✓ Hoàn tiền minh bạch</span>
+        <span>✓ Bảo mật 2 lớp (PIN)</span>
+        <span>✓ Rút 0đ phí</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN LOGGED-IN APP -->
+  <div id="main-app" class="hidden">
+  <!-- Sticky Top Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img class="brand-logo-img" src="/logo.png" alt="ZUVIO Logo" />
+        <img class="brand-wordmark" src="/brand-zuvio.png" alt="ZUVIO" />
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="desktop-nav" aria-label="Menu chính">
+        <button class="nav-pill active" data-tab="home" type="button">Trang chủ</button>
+        <button class="nav-pill" data-tab="deals" type="button">Mã giảm giá</button>
+        <button class="nav-pill" data-tab="orders" type="button">Đơn hoàn tiền</button>
+        <button class="nav-pill" data-tab="account" type="button">Tài khoản &amp; Ngân hàng</button>
+      </nav>
+
+      <div class="header-right">
+        <div id="user-menu-wrap" class="user-menu-wrap">
+          <button id="btn-user-profile" class="account-btn" type="button" title="Menu chức năng &amp; Tài khoản" aria-expanded="false">
+            <span class="avatar" id="user-avatar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <span id="header-user-name" class="hidden">Đăng nhập</span>
+          </button>
+
+          <div id="user-menu-dropdown" class="user-menu-dropdown hidden" role="menu">
+            <div class="user-menu-header">
+              <strong id="menu-user-title">Khách vãng lai</strong>
+              <span id="menu-user-sub" class="muted" style="font-size:12px">Chưa đăng nhập</span>
+            </div>
+            <div class="user-menu-divider"></div>
+            <button class="user-menu-item nav-pill active" data-tab="home" type="button">Trang chủ</button>
+            <button class="user-menu-item nav-pill" data-tab="deals" type="button">Mã giảm giá</button>
+            <button class="user-menu-item nav-pill" data-tab="orders" type="button">Đơn hoàn tiền</button>
+            <button class="user-menu-item nav-pill" data-tab="referral" type="button">Mã giới thiệu</button>
+            <button class="user-menu-item nav-pill" data-tab="guide" type="button">Cẩm nang &amp; Quy định</button>
+            <button class="user-menu-item nav-pill" data-tab="account" type="button">Tài khoản &amp; Ngân hàng</button>
+            <div class="user-menu-divider"></div>
+            <button id="menu-btn-auth" class="user-menu-item user-menu-cta" type="button">Đăng nhập / Đăng ký</button>
+            <button id="menu-btn-logout" class="user-menu-item user-menu-danger hidden" type="button">Đăng xuất</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-wrapper">
+    <!-- Hero Grid: Desktop 2-col (Link Card Left, Wallet Card Right); Mobile stacks Wallet first -->
+    <section class="hero-grid">
+      <!-- Wallet Card -->
+      <div class="wallet-hero">
+        <div class="wallet-top">
+          <div>
+            <div class="wallet-label">Số dư có thể rút</div>
+            <div class="wallet-amount" id="available-balance">0 ₫</div>
+          </div>
+          <span class="wallet-shield">Ví an toàn</span>
+        </div>
+
+        <div class="wallet-pending">
+          Đang chờ sàn xác nhận: <strong id="pending-balance">0 ₫</strong>
+        </div>
+
+        <div class="wallet-footer">
+          <button id="btn-open-withdraw" class="btn-withdraw" type="button">
+            Rút tiền về ngân hàng
+          </button>
+          <div class="bank-mini" id="bank-mini-info">Chưa liên kết ngân hàng</div>
+        </div>
+      </div>
+
+      <!-- Paste Link Hero Card -->
+      <div class="card hero-link-card">
+        <div class="hero-badge-row">
+          <span class="pill-orange">Hoàn tiền tự động đa sàn</span>
+          <span class="muted" style="font-size:12px">Shopee · Lazada · Tiki · TikTok Shop</span>
+        </div>
+        <h1>Dán link sản phẩm để nhận hoàn tiền</h1>
+        <p class="muted">
+          Copy link sản phẩm bạn muốn mua rồi dán vào đây trước khi đặt hàng. Tiền hoàn tự động cập nhật vào ví của bạn.
+        </p>
+
+        <form id="link-form" class="paste-form">
+          <input
+            id="original-url-input"
+            type="url"
+            required
+            placeholder="Dán link sản phẩm tại đây (https://...)"
+          />
+          <button id="btn-generate-link" class="btn btn-primary" type="submit">
+            Nhận hoàn tiền ngay
+          </button>
+        </form>
+
+        <div class="quick-try">
+          <span>Thử nhanh:</span>
+          <button type="button" class="chip" data-sample="https://shopee.vn/Tai-nghe-Bluetooth-i.12345.67890">Shopee</button>
+          <button type="button" class="chip" data-sample="https://www.lazada.vn/products/ban-phim-co-i998877.html">Lazada</button>
+          <button type="button" class="chip" data-sample="https://tiki.vn/sach-lap-trinh-p556677.html">Tiki</button>
+          <button type="button" class="chip" data-sample="https://shop.tiktok.com/view/product/1738935462519932901">TikTok Shop</button>
+        </div>
+
+        <div id="generated-result" class="ready-box hidden">
+          <div class="ready-info">
+            <span class="pill-success">Link hoàn tiền đã sẵn sàng!</span>
+            <p id="generated-preview" class="ready-desc">Hoàn tiền theo tỷ lệ ngành hàng của sàn (tự động cập nhật khi có đơn).</p>
+          </div>
+          <div class="ready-actions">
+            <a id="btn-go-buy" class="btn btn-primary" href="#" target="_blank" rel="noreferrer">
+              Đi tới nơi mua →
+            </a>
+            <button id="btn-copy-link" class="btn btn-ghost" type="button">Sao chép</button>
+          </div>
+        </div>
+        <div id="link-error" class="alert alert-error hidden"></div>
+      </div>
+    </section>
+
+    <main>
+      <!-- TAB: HOME -->
+      <section id="tab-home" class="tab-panel active">
+        <div class="section-head">
+          <div>
+            <h3>Sàn thương mại đối tác</h3>
+            <p class="muted" style="margin:2px 0 0;font-size:13px">Các sàn mua sắm uy tín hỗ trợ ghi nhận hoàn tiền tự động</p>
+          </div>
+        </div>
+        <div id="stores-grid" class="stores-grid">
+          <div class="muted">Đang tải danh sách sàn...</div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3>Sản phẩm TikTok Shop hoàn tiền cao</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:13px">Giá bán và tiền hoàn dự kiến cập nhật trực tiếp theo từng sản phẩm</p>
+            </div>
+            <div class="search-bar">
+              <input id="tiktok-keyword" type="text" placeholder="Tìm sản phẩm (vd: tai nghe, ví...)" value="tai nghe" />
+              <button id="btn-search-tiktok" class="btn btn-primary" type="button">Tìm kiếm</button>
+            </div>
+          </div>
+          <div id="tiktok-products-list" class="deals-grid">
+            <p class="muted">Đang tải sản phẩm...</p>
+          </div>
+        </div>
+
+        <div class="card steps-card">
+          <div class="section-head" style="margin-bottom:4px">
+            <h3>3 bước nhận hoàn tiền cực dễ</h3>
+            <button id="btn-open-guide" class="chip" type="button">📖 Xem quy định &amp; thời gian hoàn tiền</button>
+          </div>
+          <div class="steps-grid">
+            <div class="step-item">
+              <span class="step-num">1</span>
+              <div>
+                <strong>Dán link sản phẩm</strong>
+                <p>Copy link từ Shopee, Lazada, Tiki hoặc TikTok Shop dán vào ZUVIO.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">2</span>
+              <div>
+                <strong>Mua hàng như bình thường</strong>
+                <p>Bấm "Đi tới nơi mua" và thanh toán, vẫn áp dụng mọi mã giảm giá của sàn.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">3</span>
+              <div>
+                <strong>Nhận tiền &amp; rút về ngân hàng</strong>
+                <p>Tiền hoàn cộng vào ví sau khi đơn thành công và rút miễn phí về ATM.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: VOUCHERS -->
+      <section id="tab-deals" class="tab-panel">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3>Kho mã giảm giá các sàn</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:13px">Chọn sàn, lọc theo mệnh giá và giá trị giảm để tìm mã phù hợp nhất</p>
+            </div>
+            <button id="btn-load-vouchers" class="btn btn-ghost" type="button">Làm mới</button>
+          </div>
+
+          <div class="voucher-filters">
+            <select id="voucher-merchant">
+              <option value="all">Tất cả sàn (Shopee &amp; Tiki)</option>
+              <option value="shopee">Shopee</option>
+              <option value="tikivn">Tiki</option>
+            </select>
+            <input id="voucher-search" type="text" placeholder="Tìm tên shop, ngành hàng, mã..." />
+            <select id="voucher-type">
+              <option value="all">Tất cả loại giảm</option>
+              <option value="amount">Giảm tiền mặt (VNĐ)</option>
+              <option value="percent">Giảm theo %</option>
+            </select>
+            <select id="voucher-min-discount">
+              <option value="0">Mọi mức giảm</option>
+              <option value="10">Giảm từ 10K / 10%</option>
+              <option value="30">Giảm từ 30K / 15%</option>
+              <option value="50">Giảm từ 50K / 20%</option>
+              <option value="100">Giảm từ 100K / 30%</option>
+            </select>
+            <select id="voucher-sort">
+              <option value="default">Mặc định</option>
+              <option value="discount_desc">Giảm nhiều nhất</option>
+              <option value="min_spend_asc">Đơn tối thiểu thấp nhất</option>
+            </select>
+          </div>
+
+          <div id="voucher-count-info" class="muted" style="font-size:13px;margin-bottom:12px"></div>
+          <div id="vouchers-list" class="deals-grid">
+            <p class="muted">Đang tải mã giảm giá...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: ORDERS -->
+      <section id="tab-orders" class="tab-panel">
+        <div class="card" style="margin-bottom:16px">
+          <div class="section-head" style="margin-bottom:12px">
+            <div>
+              <h3 style="margin-bottom:2px">Theo dõi hoàn tiền &amp; rút tiền</h3>
+              <p class="muted" style="margin:0;font-size:13px">Tổng hợp trạng thái đơn hàng từ lúc chờ duyệt đến khi hoàn tiền và rút về ngân hàng</p>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px">
+            <button type="button" class="order-stat-card" data-filter-status="PENDING" style="text-align:left;padding:14px;border-radius:14px;border:1px solid #fde68a;background:#fffbeb;cursor:pointer">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Đang chờ xét duyệt</div>
+              <strong id="stat-pending-amount" style="font-size:18px;color:#b45309;display:block">0 ₫</strong>
+              <span id="stat-pending-count" class="muted" style="font-size:12px">0 đơn hàng</span>
+            </button>
+            <div style="padding:14px;border-radius:14px;border:1px solid #fed7aa;background:#fff7ed">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Chờ hoàn / Khả dụng</div>
+              <strong id="stat-ready-amount" style="font-size:18px;color:#ea580c;display:block">0 ₫</strong>
+              <span id="stat-ready-sub" class="muted" style="font-size:12px">Sẵn sàng rút từ 50.000 ₫</span>
+            </div>
+            <button type="button" class="order-stat-card" data-filter-status="APPROVED" style="text-align:left;padding:14px;border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4;cursor:pointer">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Đơn đã hoàn</div>
+              <strong id="stat-approved-amount" style="font-size:18px;color:#15803d;display:block">0 ₫</strong>
+              <span id="stat-approved-count" class="muted" style="font-size:12px">0 đơn thành công</span>
+            </button>
+            <button type="button" class="order-stat-card" data-filter-status="REJECTED" style="text-align:left;padding:14px;border-radius:14px;border:1px solid #fecaca;background:#fef2f2;cursor:pointer">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Đơn đã hủy</div>
+              <strong id="stat-rejected-amount" style="font-size:18px;color:#b91c1c;display:block">0 ₫</strong>
+              <span id="stat-rejected-count" class="muted" style="font-size:12px">0 đơn bị hủy</span>
+            </button>
+            <div style="padding:14px;border-radius:14px;border:1px solid #dbeafe;background:#eff6ff">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Số tiền đã rút</div>
+              <strong id="stat-withdrawn-amount" style="font-size:18px;color:#1d4ed8;display:block">0 ₫</strong>
+              <span id="stat-withdrawn-count" class="muted" style="font-size:12px">0 lần rút thành công</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h3>Lịch sử hoàn tiền của tôi</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:13px">Theo dõi trạng thái tiền hoàn từ các đơn hàng bạn đã mua</p>
+            </div>
+            <div class="order-controls">
+              <select id="order-status-filter">
+                <option value="">Tất cả đơn hàng</option>
+                <option value="PENDING">Đang chờ xét duyệt</option>
+                <option value="APPROVED">Đơn đã hoàn</option>
+                <option value="REJECTED">Đơn đã hủy</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="orders-list" class="orders-list">
+            <p class="muted">Đang tải đơn hàng...</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h3>Lịch sử rút tiền</h3>
+            <span class="muted" style="font-size:13px">Theo dõi các lệnh rút về ngân hàng</span>
+          </div>
+          <div id="withdrawals-list" class="orders-list">
+            <p class="muted">Chưa có lệnh rút tiền nào.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h3>Link mua sắm gần đây</h3>
+          </div>
+          <div id="recent-links-list" class="recent-links-list">
+            <p class="muted">Chưa có link nào</p>
+          </div>
+          <button id="btn-toggle-recent-links" class="btn btn-ghost hidden" type="button" style="width:100%;margin-top:12px">
+            Xem thêm
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB: ACCOUNT & BANK -->
+      <section id="tab-account" class="tab-panel">
+        <div class="account-grid">
+          <div class="card">
+            <h3>Thông tin tài khoản</h3>
+            <div class="profile-box">
+              <div class="profile-row">
+                <span class="muted">Họ và tên</span>
+                <strong id="profile-fullname">---</strong>
+              </div>
+              <div class="profile-row">
+                <span class="muted">Email đăng ký</span>
+                <strong id="profile-email">---</strong>
+              </div>
+              <div class="profile-row">
+                <span class="muted">Số điện thoại</span>
+                <strong id="profile-phone">---</strong>
+              </div>
+              <div class="profile-row">
+                <span class="muted">Số dư khả dụng</span>
+                <strong class="text-success" id="profile-available">0 ₫</strong>
+              </div>
+              <div class="profile-row">
+                <span class="muted">Tiền đang chờ duyệt</span>
+                <strong class="text-warning" id="profile-pending">0 ₫</strong>
+              </div>
+            </div>
+            <button id="btn-logout" class="btn btn-ghost" type="button" style="width:100%;margin-top:14px">
+              Đăng xuất tài khoản
+            </button>
+          </div>
+
+          <div class="card">
+            <h3>Tài khoản ngân hàng nhận tiền</h3>
+            <form id="bank-form" class="stack-form">
+              <label>
+                Tên ngân hàng
+                <select id="bank-name" required>
+                  <option value="">-- Chọn ngân hàng tại Việt Nam --</option>
+                  <option value="Vietcombank">Vietcombank (VCB)</option>
+                  <option value="Techcombank">Techcombank (TCB)</option>
+                  <option value="MB Bank">MB Bank (MB)</option>
+                  <option value="BIDV">BIDV</option>
+                  <option value="VietinBank">VietinBank (CTG)</option>
+                  <option value="Agribank">Agribank</option>
+                  <option value="ACB">ACB (Ngân hàng Á Châu)</option>
+                  <option value="VPBank">VPBank</option>
+                  <option value="TPBank">TPBank</option>
+                  <option value="Sacombank">Sacombank</option>
+                  <option value="HDBank">HDBank</option>
+                  <option value="VIB">VIB (Quốc Tế)</option>
+                  <option value="MSB">MSB (Hàng Hải)</option>
+                  <option value="SHB">SHB</option>
+                  <option value="OCB">OCB (Phương Đông)</option>
+                  <option value="SeABank">SeABank</option>
+                  <option value="Eximbank">Eximbank</option>
+                  <option value="LPBank">LPBank (Lộc Phát Việt Nam)</option>
+                  <option value="Nam A Bank">Nam A Bank</option>
+                  <option value="Bac A Bank">Bac A Bank</option>
+                  <option value="BVBank">BVBank (Bản Việt)</option>
+                  <option value="Cake by VPBank">Cake by VPBank</option>
+                  <option value="Timo">Timo Digital Bank</option>
+                  <option value="KienlongBank">KienlongBank</option>
+                  <option value="ABBank">ABBank (An Bình)</option>
+                  <option value="VietBank">VietBank</option>
+                  <option value="PVcomBank">PVcomBank</option>
+                  <option value="PG Bank">PGBank</option>
+                  <option value="Shinhan Bank">Shinhan Bank Việt Nam</option>
+                  <option value="Woori Bank">Woori Bank Việt Nam</option>
+                  <option value="HSBC">HSBC Việt Nam</option>
+                  <option value="Standard Chartered">Standard Chartered Việt Nam</option>
+                  <option value="UOB">UOB Việt Nam</option>
+                  <option value="CIMB">CIMB Việt Nam</option>
+                </select>
+              </label>
+              <label>
+                Số tài khoản
+                <input id="bank-account" type="text" required placeholder="Nhập số tài khoản" />
+              </label>
+              <label>
+                Tên chủ tài khoản (phải trùng với họ tên đăng ký)
+                <input id="bank-holder" type="text" required placeholder="NGUYEN VAN A" />
+              </label>
+              <div id="bank-feedback" class="alert hidden"></div>
+              <button class="btn btn-primary" type="submit">Lưu thông tin ngân hàng</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: REFERRAL -->
+      <section id="tab-referral" class="tab-panel">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+            <div>
+              <h3 style="margin-bottom:4px">Mã giới thiệu của bạn (+5.000 ₫ / bạn)</h3>
+              <p class="muted" style="font-size:13px;margin:0">
+                Mời 1 bạn bè đăng ký nhận ngay <strong>5.000 ₫</strong> (tiền tạm treo ở <em>Tiền đang chờ duyệt</em>; tự động chuyển sang <em>Số dư khả dụng</em> khi bạn bè dùng app tracking mua hàng và đơn được ghi nhận thành công).
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <span class="badge">Đã mời: <strong id="referral-total-count">0</strong></span>
+              <span class="badge" style="background:#fff4e5;color:#b45309">Đang treo: <strong id="referral-pending-total">0 ₫</strong></span>
+              <span class="badge badge-success">Đã nhận: <strong id="referral-approved-total">0 ₫</strong></span>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px">
+            <div style="padding:12px;border:1px solid var(--border,#f1e4dc);border-radius:12px;background:#fffaf7">
+              <div class="muted" style="font-size:12px;margin-bottom:6px">Mã giới thiệu riêng</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                <strong id="my-referral-code" style="font-size:18px;letter-spacing:0.06em;color:var(--primary,#ff5722)">---</strong>
+                <button id="btn-copy-ref-code" class="btn btn-ghost" type="button" style="padding:6px 12px;font-size:13px">Sao chép mã</button>
+              </div>
+            </div>
+            <div style="padding:12px;border:1px solid var(--border,#f1e4dc);border-radius:12px;background:#fffaf7">
+              <div class="muted" style="font-size:12px;margin-bottom:6px">Link mời bạn bè</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                <input id="my-referral-link" type="text" readonly value="---" style="flex:1;min-width:0;border:none;background:transparent;font-size:13px;color:var(--text,#1f2937);outline:none" />
+                <button id="btn-copy-ref-link" class="btn btn-ghost" type="button" style="padding:6px 12px;font-size:13px;white-space:nowrap">Sao chép link</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="referral-copy-feedback" class="alert hidden" style="margin-bottom:12px"></div>
+
+          <div>
+            <div class="muted" style="font-size:13px;font-weight:600;margin-bottom:8px">Danh sách bạn bè đã đăng ký qua mã của bạn</div>
+            <div id="referral-friends-list" class="muted" style="font-size:13px">Chưa có lượt giới thiệu nào.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: GUIDE & RULES -->
+      <section id="tab-guide" class="tab-panel">
+        <div class="card promo-guide-box">
+          <div class="promo-guide-head">
+            <div>
+              <span class="pill-orange">CẨM NANG &amp; QUY ĐỊNH ZUVIO</span>
+              <h3>Lưu ý quan trọng để luôn nhận đủ tiền hoàn</h3>
+            </div>
+          </div>
+
+          <div class="promo-guide-grid">
+            <div class="guide-subcard">
+              <h4>⏱ Thời gian duyệt tiền hoàn</h4>
+              <ul class="guide-list">
+                <li><strong>Shopee:</strong> Ghi nhận ~15–30 phút · Duyệt sau <strong>15–45 ngày</strong></li>
+                <li><strong>Lazada:</strong> Ghi nhận ~15–60 phút · Duyệt sau <strong>30–45 ngày</strong></li>
+                <li><strong>Tiki:</strong> Ghi nhận ~30 phút · Duyệt sau <strong>30–45 ngày</strong></li>
+                <li><strong>TikTok Shop:</strong> Ghi nhận ~15–30 phút · Duyệt sau <strong>15–30 ngày</strong></li>
+              </ul>
+            </div>
+
+            <div class="guide-subcard guide-warn">
+              <h4>🚫 Không làm để tránh mất hoa hồng</h4>
+              <ul class="guide-list">
+                <li><strong>Không</strong> bấm qua link quảng cáo/review khác sau khi mở link từ ZUVIO.</li>
+                <li><strong>Không</strong> bỏ sẵn hàng vào giỏ trước — hãy mở link ZUVIO rồi mới thêm giỏ/mua.</li>
+                <li><strong>Không</strong> hủy đơn hoặc yêu cầu trả hàng/hoàn tiền trên sàn.</li>
+                <li><strong>Không</strong> dùng AdBlock hoặc tab ẩn danh làm mất cookie ghi nhận đơn.</li>
+                <li><strong>Không</strong> tạo đơn ảo hoặc đặt hộ đầu cơ số lượng lớn.</li>
+              </ul>
+            </div>
+
+            <div class="guide-subcard">
+              <h4>📜 Quy định nền tảng &amp; Rút tiền</h4>
+              <ul class="guide-list">
+                <li>Mỗi SĐT chỉ đăng ký <strong>1 tài khoản ZUVIO</strong> duy nhất.</li>
+                <li>Rút tiền <strong>0đ phí</strong> từ <strong>50.000 ₫</strong> về ngân hàng Việt Nam.</li>
+                <li>Tên ngân hàng phải <strong>trùng khớp</strong> họ tên đăng ký và xác thực <strong>PIN 6 số</strong>.</li>
+                <li>Đơn ảo hoặc gian lận sẽ bị khóa tài khoản và thu hồi tiền hoàn.</li>
+              </ul>
+            </div>
+          </div>
+
+          <button class="btn btn-primary nav-pill" data-tab="home" type="button" style="width:100%;margin-top:16px">
+            Đã hiểu, quay lại Trang chủ mua sắm
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Menu điện thoại">
+    <button class="nav-pill active" data-tab="home" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Trang chủ</span>
+    </button>
+    <button class="nav-pill" data-tab="deals" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+      <span>Mã giảm giá</span>
+    </button>
+    <button class="nav-pill" data-tab="orders" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Đơn hoàn</span>
+    </button>
+    <button class="nav-pill" data-tab="account" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span>Tài khoản</span>
+    </button>
+  </nav>
+  </div><!-- end #main-app -->
+
+  <!-- PROMO GUIDE & RULES POPUP MODAL -->
+  <div id="guide-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card guide-modal-card promo-guide-box">
+      <div class="promo-guide-head">
+        <div>
+          <span class="pill-orange">CẨM NANG &amp; QUY ĐỊNH ZUVIO</span>
+          <h3>Lưu ý quan trọng để luôn nhận đủ tiền hoàn</h3>
+        </div>
+        <button id="btn-close-guide" class="btn-close" type="button" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="promo-guide-grid">
+        <div class="guide-subcard">
+          <h4>⏱ Thời gian duyệt tiền hoàn</h4>
+          <ul class="guide-list">
+            <li><strong>Shopee:</strong> Ghi nhận ~15–30 phút · Duyệt sau <strong>15–45 ngày</strong></li>
+            <li><strong>Lazada:</strong> Ghi nhận ~15–60 phút · Duyệt sau <strong>30–45 ngày</strong></li>
+            <li><strong>Tiki:</strong> Ghi nhận ~30 phút · Duyệt sau <strong>30–45 ngày</strong></li>
+            <li><strong>TikTok Shop:</strong> Ghi nhận ~15–30 phút · Duyệt sau <strong>15–30 ngày</strong></li>
+          </ul>
+        </div>
+
+        <div class="guide-subcard guide-warn">
+          <h4>🚫 Không làm để tránh mất hoa hồng</h4>
+          <ul class="guide-list">
+            <li><strong>Không</strong> bấm qua link quảng cáo/review khác sau khi mở link từ ZUVIO.</li>
+            <li><strong>Không</strong> bỏ sẵn hàng vào giỏ trước — hãy mở link ZUVIO rồi mới thêm giỏ/mua.</li>
+            <li><strong>Không</strong> hủy đơn hoặc yêu cầu trả hàng/hoàn tiền trên sàn.</li>
+            <li><strong>Không</strong> dùng AdBlock hoặc tab ẩn danh làm mất cookie ghi nhận đơn.</li>
+            <li><strong>Không</strong> tạo đơn ảo hoặc đặt hộ đầu cơ số lượng lớn.</li>
+          </ul>
+        </div>
+
+        <div class="guide-subcard">
+          <h4>📜 Quy định nền tảng &amp; Rút tiền</h4>
+          <ul class="guide-list">
+            <li>Mỗi SĐT chỉ đăng ký <strong>1 tài khoản ZUVIO</strong> duy nhất.</li>
+            <li>Rút tiền <strong>0đ phí</strong> từ <strong>50.000 ₫</strong> về ngân hàng Việt Nam.</li>
+            <li>Tên ngân hàng phải <strong>trùng khớp</strong> họ tên đăng ký và xác thực <strong>PIN 6 số</strong>.</li>
+            <li>Đơn ảo hoặc gian lận sẽ bị khóa tài khoản và thu hồi tiền hoàn.</li>
+          </ul>
+        </div>
+      </div>
+
+      <button id="btn-ack-guide" class="btn btn-primary" type="button" style="width:100%;margin-top:16px">
+        Đã hiểu, bắt đầu mua sắm
+      </button>
+    </div>
+  </div>
+
+  <!-- OTP 6-DIGIT REGISTRATION MODAL -->
+  <div id="otp-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card pin-modal-card">
+      <div class="section-head" style="margin-bottom:8px">
+        <h3 style="margin:0">Xác thực mã OTP</h3>
+        <button id="btn-close-otp" class="btn-close" type="button">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0;font-size:13px">
+        Mã xác thực gồm 6 chữ số đã được gửi tới số điện thoại <strong id="otp-phone-display">---</strong>
+      </p>
+
+      <div id="otp-demo-banner" class="alert hidden" style="background:#fff7ed;color:#9a3412;border:1px solid #fed7aa"></div>
+
+      <div class="otp-inputs-row" id="otp-inputs-row">
+        <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Số 1" />
+        <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Số 2" />
+        <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Số 3" />
+        <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Số 4" />
+        <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Số 5" />
+        <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" aria-label="Số 6" />
+      </div>
+
+      <div class="otp-resend-row">
+        <span id="otp-timer-text" class="muted" style="font-size:12px">Gửi lại mã sau 60s</span>
+        <button id="btn-resend-otp" class="chip hidden" type="button">Gửi lại mã OTP</button>
+      </div>
+
+      <div id="otp-feedback" class="alert hidden"></div>
+
+      <button id="btn-verify-otp" class="btn btn-primary" type="button" disabled style="width:100%;margin-top:14px">
+        Xác nhận OTP &amp; Đăng ký
+      </button>
+    </div>
+  </div>
+
+  <!-- PIN 6-DIGIT MODAL -->
+  <div id="pin-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card pin-modal-card">
+      <div class="section-head" style="margin-bottom:8px">
+        <h3 id="pin-modal-title" style="margin:0">Xác nhận mã PIN 6 số</h3>
+        <button id="btn-close-pin" class="btn-close" type="button">✕</button>
+      </div>
+      <p id="pin-modal-desc" class="muted" style="margin-top:0;font-size:13px">
+        Nhập 6 chữ số bảo mật để lưu thông tin ngân hàng của bạn.
+      </p>
+
+      <div id="pin-dots-box" class="pin-dots-box" tabindex="0" aria-label="Nhập mã PIN 6 số">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <input
+          id="pin-hidden-input"
+          type="password"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="6"
+          autocomplete="one-time-code"
+          aria-label="Mã PIN 6 số"
+        />
+      </div>
+
+      <div id="pin-feedback" class="alert hidden"></div>
+
+      <button id="btn-confirm-pin" class="btn btn-primary" type="button" disabled style="width:100%;margin-top:14px">
+        Xác nhận &amp; Lưu
+      </button>
+    </div>
+  </div>
+
+  <!-- WITHDRAW MODAL -->
+  <div id="withdraw-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="section-head" style="margin-bottom:14px">
+        <h3 style="margin:0">Rút tiền về ngân hàng</h3>
+        <button id="btn-close-withdraw" class="btn-close" type="button">✕</button>
+      </div>
+      <p class="muted" style="margin-top:0;font-size:13px">
+        Số dư khả dụng hiện tại: <strong id="modal-available-balance">0 ₫</strong> · Tối thiểu: <strong>50.000 ₫</strong>
+      </p>
+      <form id="withdraw-form" class="stack-form">
+        <label>
+          Số tiền muốn rút (VNĐ)
+          <input id="withdraw-amount" type="number" min="50000" step="1000" required placeholder="50000" />
+        </label>
+        <div id="withdraw-feedback" class="alert hidden"></div>
+        <button class="btn btn-primary" type="submit">Xác nhận rút tiền</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
