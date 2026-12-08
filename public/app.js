@@ -1313,6 +1313,15 @@ async function bootstrapApp() {
 
   let pollTimer = null;
 
+  function escapeHtmlChat(str) {
+    return String(str ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
+  }
+
   function getSessionId() {
     if (state.userId) return `user_${state.userId}`;
     let sid = localStorage.getItem('zuvio_chat_session');
@@ -1332,7 +1341,7 @@ async function bootstrapApp() {
       .map((m) => {
         const cls = m.senderRole === 'customer' ? 'cskh-msg cskh-msg-customer' : 'cskh-msg cskh-msg-staff';
         const time = new Date(m.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-        return `<div class="${cls}">${escapeHtml(m.message)}<span class="cskh-msg-time">${time}</span></div>`;
+        return `<div class="${cls}">${escapeHtmlChat(m.message)}<span class="cskh-msg-time">${time}</span></div>`;
       })
       .join('');
     const shouldScroll = msgBox.scrollTop + msgBox.clientHeight >= msgBox.scrollHeight - 40;
@@ -1359,13 +1368,14 @@ async function bootstrapApp() {
       guestBar.classList.remove('hidden');
       guestContact.value = localStorage.getItem('zuvio_chat_guest_contact') || '';
     }
+    renderMessages([]);
     chatBox.classList.remove('hidden');
     if (floatingWrap) floatingWrap.classList.add('hidden');
     loadMessages().then(() => {
       msgBox.scrollTop = msgBox.scrollHeight;
     });
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(loadMessages, 4000);
+    pollTimer = setInterval(loadMessages, 2500);
     setTimeout(() => input.focus(), 60);
   }
 
