@@ -6,6 +6,7 @@ import { env } from '../config/env.js';
 import { AffiliateLinkRepository } from '../db/repositories/affiliateLinkRepository.js';
 import { UserRepository } from '../db/repositories/userRepository.js';
 import type { LinkGenerateJobData, LinkGenerateJobResult } from '../queues/linkGeneratorQueue.js';
+import { notifyOrderBotLinkCreated } from '../services/telegramBotService.js';
 import {
   detectMerchantPlatform,
   normalizeProductUrl,
@@ -72,6 +73,17 @@ export function createLinkRoutes(deps: {
               ? await new AccesstradeLinkService().fetchTikTokProductPreview(normalizedUrl).catch(() => null)
               : null;
 
+          await notifyOrderBotLinkCreated({
+            userId: user.id,
+            fullName: user.fullName,
+            email: user.email,
+            phone: user.phone,
+            subIdCode: user.subIdCode,
+            platform,
+            originalUrl: cached.originalUrl,
+            cached: true,
+          }).catch(() => {});
+
           res.status(200).json({
             linkId: cached.id,
             originalUrl: cached.originalUrl,
@@ -100,6 +112,17 @@ export function createLinkRoutes(deps: {
             shortAffUrl: generated.shortAffUrl,
             subIdUsed: generated.subIdUsed,
           });
+          await notifyOrderBotLinkCreated({
+            userId: user.id,
+            fullName: user.fullName,
+            email: user.email,
+            phone: user.phone,
+            subIdCode: saved.subIdUsed,
+            platform: detectMerchantPlatform(saved.originalUrl),
+            originalUrl: saved.originalUrl,
+            cached: false,
+          }).catch(() => {});
+
           res.status(201).json({
             linkId: saved.id,
             originalUrl: saved.originalUrl,
@@ -148,6 +171,17 @@ export function createLinkRoutes(deps: {
       if (payload.wait && deps.linkQueueEvents) {
         try {
           const result = await job.waitUntilFinished(deps.linkQueueEvents, 25_000);
+          await notifyOrderBotLinkCreated({
+            userId: user.id,
+            fullName: user.fullName,
+            email: user.email,
+            phone: user.phone,
+            subIdCode: result.subIdUsed ?? user.subIdCode,
+            platform: detectMerchantPlatform(result.originalUrl ?? normalizedUrl),
+            originalUrl: result.originalUrl ?? normalizedUrl,
+            cached: false,
+          }).catch(() => {});
+
           res.status(201).json({
             jobId: job.id,
             ...result,

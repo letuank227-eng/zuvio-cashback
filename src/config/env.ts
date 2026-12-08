@@ -38,6 +38,10 @@ const envSchema = z.object({
 
   TELEGRAM_BOT_TOKEN: z.string().default(''),
   TELEGRAM_CHAT_ID: z.string().default(''),
+  TELEGRAM_ORDER_BOT_TOKEN: z.string().default(''),
+  TELEGRAM_ORDER_CHAT_ID: z.string().default(''),
+  TELEGRAM_WITHDRAW_BOT_TOKEN: z.string().default(''),
+  TELEGRAM_WITHDRAW_CHAT_ID: z.string().default(''),
   TELEGRAM_ALERT_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(300),
 });
 

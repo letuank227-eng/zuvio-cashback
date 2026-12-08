@@ -23,6 +23,7 @@ import { createHealthRoutes } from './routes/healthRoutes.js';
 import { createJobRoutes } from './routes/jobRoutes.js';
 import { createLinkRoutes } from './routes/linkRoutes.js';
 import { createOrderRoutes } from './routes/orderRoutes.js';
+import { createTelegramRoutes } from './routes/telegramRoutes.js';
 import { createUserRoutes } from './routes/userRoutes.js';
 import { createWithdrawalRoutes } from './routes/withdrawalRoutes.js';
 import type { WithdrawalService } from './services/withdrawalService.js';
@@ -101,6 +102,7 @@ export function createApp(deps: AppDependencies): Express {
   }
   app.use(createAccesstradeRoutes({ client: deps.accesstradeClient }));
   if (!deps.userRepo) {
+    app.use(createTelegramRoutes());
     app.use(createAdminRoutes());
   }
 

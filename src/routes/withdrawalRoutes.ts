@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { AuditLogRepository } from '../db/repositories/auditLogRepository.js';
+import { UserRepository } from '../db/repositories/userRepository.js';
 import { WithdrawalRepository } from '../db/repositories/withdrawalRepository.js';
+import { notifyWithdrawBotRequested } from '../services/telegramBotService.js';
 import { WithdrawalError, WithdrawalService } from '../services/withdrawalService.js';
 import { asyncHandler, parsePositiveIntParam, requireAdminKey } from './middleware.js';
 
@@ -39,6 +41,7 @@ export function createWithdrawalRoutes(
     withdrawalService?: WithdrawalService;
     withdrawalRepo?: WithdrawalRepository;
     auditLogRepo?: AuditLogRepository;
+    userRepo?: UserRepository;
   } = {}
 ): Router {
   const router = Router();
@@ -46,6 +49,8 @@ export function createWithdrawalRoutes(
   const withdrawalRepo = deps.withdrawalRepo ?? new WithdrawalRepository();
   const auditLogRepo =
     deps.auditLogRepo ?? (deps.withdrawalRepo || deps.withdrawalService ? null : new AuditLogRepository());
+  const userRepo =
+    deps.userRepo ?? (deps.withdrawalRepo || deps.withdrawalService ? null : new UserRepository());
 
   router.post(
     '/api/withdrawals',
@@ -56,6 +61,16 @@ export function createWithdrawalRoutes(
           payload.userId,
           payload.amount
         );
+        const user = await userRepo?.findById(payload.userId).catch(() => null);
+        await notifyWithdrawBotRequested({
+          withdrawalId: withdrawal.id,
+          amount: withdrawal.amount,
+          userId: payload.userId,
+          fullName: user?.fullName ?? null,
+          email: user?.email ?? `user#${payload.userId}`,
+          phone: user?.phone ?? null,
+          bankInfo: withdrawal.bankInfoSnapshot ?? user?.bankInfo ?? null,
+        }).catch(() => {});
         res.status(201).json(withdrawal);
       } catch (err) {
         if (err instanceof WithdrawalError) {

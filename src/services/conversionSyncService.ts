@@ -4,6 +4,7 @@ import { createTransactionRunner, type TransactionRunner } from '../db/pool.js';
 import { OrderRepository } from '../db/repositories/orderRepository.js';
 import { UserRepository } from '../db/repositories/userRepository.js';
 import { roundMoney } from '../db/types.js';
+import { notifyOrderBotOrderEvent } from './telegramBotService.js';
 import {
   aggregateConversionsByOrder,
   type ParsedConversionRow,
@@ -41,8 +42,11 @@ export class ConversionSyncService {
 
     for (const row of orders) {
       try {
-        const outcome = await this.syncSingleOrder(row);
+        const { outcome, notification } = await this.syncSingleOrder(row);
         summary[outcome] += 1;
+        if (notification) {
+          await notifyOrderBotOrderEvent(notification).catch(() => {});
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         logger.error(
@@ -59,7 +63,10 @@ export class ConversionSyncService {
 
   private async syncSingleOrder(
     row: ParsedConversionRow
-  ): Promise<'inserted' | 'updated' | 'unchanged' | 'unmatchedSubIds'> {
+  ): Promise<{
+    outcome: 'inserted' | 'updated' | 'unchanged' | 'unmatchedSubIds';
+    notification?: Parameters<typeof notifyOrderBotOrderEvent>[0];
+  }> {
     return this.txRunner.withTransaction(async (client) => {
       // Lock the matched user row first to prevent concurrent balance race conditions
       const user = await this.userRepo.findBySubIdCodeForUpdate(row.subId1, client);
@@ -68,7 +75,7 @@ export class ConversionSyncService {
           { shopeeOrderId: row.shopeeOrderId, subId1: row.subId1 },
           'Conversion row Sub_id1 did not match any user; skipping'
         );
-        return 'unmatchedSubIds';
+        return { outcome: 'unmatchedSubIds' };
       }
 
       const newCashback = roundMoney(row.totalCommission * this.cashbackRate);
@@ -112,7 +119,21 @@ export class ConversionSyncService {
           }
         }
         // If newly seen as REJECTED, record the order for idempotency without modifying balances.
-        return 'inserted';
+        return {
+          outcome: 'inserted',
+          notification: {
+            eventType: 'NEW_ORDER',
+            shopeeOrderId: row.shopeeOrderId,
+            status: row.status,
+            userId: user.id,
+            fullName: user.fullName,
+            email: user.email,
+            subId: row.subId1,
+            orderAmount: row.orderAmount,
+            totalCommission: row.totalCommission,
+            userCashback: newCashback,
+          },
+        };
       }
 
       // Existing order found (protected by UNIQUE shopee_order_id + FOR UPDATE lock)
@@ -140,7 +161,21 @@ export class ConversionSyncService {
           if (user.referredByUserId) {
             await this.userRepo.approveReferralRewardForReferee?.(user.id, existing.id, client);
           }
-          return 'updated';
+          return {
+            outcome: 'updated',
+            notification: {
+              eventType: 'STATUS_CHANGED',
+              shopeeOrderId: row.shopeeOrderId,
+              status: 'APPROVED',
+              userId: user.id,
+              fullName: user.fullName,
+              email: user.email,
+              subId: row.subId1,
+              orderAmount: row.orderAmount,
+              totalCommission: row.totalCommission,
+              userCashback: newCashback,
+            },
+          };
         }
 
         if (row.status === 'REJECTED') {
@@ -163,7 +198,21 @@ export class ConversionSyncService {
             },
             client
           );
-          return 'updated';
+          return {
+            outcome: 'updated',
+            notification: {
+              eventType: 'STATUS_CHANGED',
+              shopeeOrderId: row.shopeeOrderId,
+              status: 'REJECTED',
+              userId: user.id,
+              fullName: user.fullName,
+              email: user.email,
+              subId: row.subId1,
+              orderAmount: row.orderAmount,
+              totalCommission: row.totalCommission,
+              userCashback: newCashback,
+            },
+          };
         }
 
         // Still PENDING: adjust pending_balance only if commission changed
@@ -174,7 +223,7 @@ export class ConversionSyncService {
           cashbackDelta !== 0;
 
         if (!amountChanged) {
-          return 'unchanged';
+          return { outcome: 'unchanged' };
         }
 
         if (cashbackDelta !== 0) {
@@ -196,7 +245,7 @@ export class ConversionSyncService {
           },
           client
         );
-        return 'updated';
+        return { outcome: 'updated' };
       }
 
       // Order already finalized (APPROVED or REJECTED) -> idempotent no-op
@@ -210,7 +259,7 @@ export class ConversionSyncService {
           'Finalized order received conflicting status; ignoring automatic balance change'
         );
       }
-      return 'unchanged';
+      return { outcome: 'unchanged' };
     });
   }
 }
