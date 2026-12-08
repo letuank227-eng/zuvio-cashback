@@ -119,7 +119,10 @@
         <button class="admin-tab-btn active" data-admin-tab="users" type="button">👥 Người dùng &amp; STK Ngân hàng</button>
         <button class="admin-tab-btn" data-admin-tab="withdrawals" type="button">💸 Lệnh rút tiền</button>
         <button class="admin-tab-btn" data-admin-tab="orders" type="button">🧾 Đơn hàng hoàn tiền</button>
-        <button class="admin-tab-btn" data-admin-tab="support" type="button">💬 CSKH 24/7</button>
+        <button class="admin-tab-btn" data-admin-tab="support" type="button">
+          💬 CSKH 24/7
+          <span id="support-unread-badge" class="hidden" style="display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800">0</span>
+        </button>
         <button class="admin-tab-btn" data-admin-tab="logs" type="button">🛡️ Nhật ký STK &amp; Can thiệp số dư</button>
       </div>
 
@@ -270,25 +273,41 @@
           <div class="section-head" style="gap:12px;flex-wrap:wrap">
             <div>
               <h3 style="margin:0 0 2px">Hộp thư CSKH 24/7 (Nhân viên trực)</h3>
-              <p class="muted" style="margin:0;font-size:13px">Chọn khách hàng bên trái để xem tin nhắn và trả lời trực tiếp.</p>
+              <p class="muted" style="margin:0;font-size:13px">Khách chờ trả lời luôn được ưu tiên lên đầu · Tự động cập nhật mỗi 4 giây · Lưu nháp riêng từng khách để tránh gửi nhầm.</p>
             </div>
             <button id="btn-refresh-support" class="btn btn-ghost" type="button" style="padding:7px 12px;font-size:12px">↻ Tải tin nhắn mới</button>
           </div>
 
-          <div style="display:grid;grid-template-columns:280px 1fr;gap:14px;min-height:420px">
-            <div id="admin-support-sessions" style="border:1px solid #e2e8f0;border-radius:12px;overflow-y:auto;max-height:460px;background:#f8fafc;padding:8px;display:flex;flex-direction:column;gap:6px">
-              <p class="muted" style="font-size:13px;padding:8px">Chưa có cuộc trò chuyện nào.</p>
+          <div style="display:grid;grid-template-columns:310px 1fr;gap:14px;min-height:480px">
+            <div style="border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;display:flex;flex-direction:column;height:520px;overflow:hidden">
+              <div style="padding:8px;border-bottom:1px solid #e2e8f0;display:flex;flex-direction:column;gap:6px;background:#fff">
+                <input id="admin-support-search" type="search" placeholder="Tìm tên, SĐT, nội dung..." style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:12.5px" />
+                <select id="admin-support-filter" style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid #cbd5e1;font-size:12.5px">
+                  <option value="all">Tất cả cuộc trò chuyện</option>
+                  <option value="waiting">Chờ trả lời (Khách mới nhắn)</option>
+                  <option value="replied">Đã trả lời</option>
+                </select>
+              </div>
+              <div id="admin-support-sessions" style="flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px">
+                <p class="muted" style="font-size:13px;padding:8px">Chưa có cuộc trò chuyện nào.</p>
+              </div>
             </div>
 
-            <div style="border:1px solid #e2e8f0;border-radius:12px;display:flex;flex-direction:column;height:460px;overflow:hidden;background:#fff">
-              <div id="admin-support-chat-head" style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:13.5px;background:#fff7ed">
-                Chọn một cuộc trò chuyện để trả lời
+            <div style="border:1px solid #e2e8f0;border-radius:12px;display:flex;flex-direction:column;height:520px;overflow:hidden;background:#fff">
+              <div id="admin-support-chat-head" style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-weight:700;font-size:13.5px;background:#fff7ed;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <span>Chọn một cuộc trò chuyện bên trái để trả lời</span>
               </div>
               <div id="admin-support-messages" style="flex:1;overflow-y:auto;padding:12px;background:#f9fafb;display:flex;flex-direction:column;gap:8px">
                 <p class="muted" style="font-size:13px">Chưa chọn khách hàng.</p>
               </div>
+              <div id="admin-support-quick-replies" style="display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid #f1f5f9;background:#fffbf7">
+                <button type="button" class="btn btn-ghost btn-quick-reply" data-reply="Chào bạn, nhân viên CSKH ZUVIO hỗ trợ bạn ngay ạ!" style="padding:4px 9px;font-size:11.5px">Chào khách</button>
+                <button type="button" class="btn btn-ghost btn-quick-reply" data-reply="Bạn gửi giúp mình mã đơn hàng hoặc SĐT tài khoản để mình kiểm tra ngay nhé." style="padding:4px 9px;font-size:11.5px">Xin mã đơn / SĐT</button>
+                <button type="button" class="btn btn-ghost btn-quick-reply" data-reply="Đơn Shopee/TikTok ghi nhận sau 15–30 phút và duyệt hoàn tiền sau 15–45 ngày ạ." style="padding:4px 9px;font-size:11.5px">Thời gian duyệt</button>
+                <button type="button" class="btn btn-ghost btn-quick-reply" data-reply="Mình đã hỗ trợ xử lý xong cho bạn rồi nhé, bạn kiểm tra lại giúp mình ạ!" style="padding:4px 9px;font-size:11.5px">Đã xử lý xong</button>
+              </div>
               <form id="admin-support-reply-form" style="display:flex;gap:8px;padding:10px;border-top:1px solid #e2e8f0;background:#fff">
-                <input id="admin-support-reply-input" type="text" maxlength="1500" placeholder="Nhập câu trả lời gửi khách..." style="flex:1;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px" disabled />
+                <input id="admin-support-reply-input" type="text" maxlength="1500" placeholder="Chọn khách hàng bên trái trước khi nhắn..." style="flex:1;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:13px" disabled />
                 <button id="admin-support-reply-btn" class="btn btn-primary" type="submit" disabled>Gửi</button>
               </form>
             </div>

@@ -404,61 +404,143 @@ async function loadAuditLogs() {
 }
 
 let activeSupportSessionId = null;
+let allSupportSessionsCache = [];
+const supportDraftsBySession = {};
+let supportPollTimer = null;
 
-async function loadSupportSessions() {
+function renderSupportSessionsList() {
   const listEl = document.getElementById('admin-support-sessions');
   if (!listEl) return;
-  const data = await adminFetch('/api/admin/support/sessions');
-  const items = data.items || [];
-  if (items.length === 0) {
-    listEl.innerHTML = '<p class="muted" style="font-size:13px;padding:8px">Chưa có cuộc trò chuyện nào.</p>';
+
+  const waitingCount = allSupportSessionsCache.filter((s) => s.lastRole === 'customer').length;
+  const badgeEl = document.getElementById('support-unread-badge');
+  if (badgeEl) {
+    if (waitingCount > 0) {
+      badgeEl.textContent = String(waitingCount);
+      badgeEl.classList.remove('hidden');
+    } else {
+      badgeEl.classList.add('hidden');
+    }
+  }
+  document.title = waitingCount > 0 ? `(${waitingCount}) ZUVIO Admin` : 'ZUVIO Admin — Quản trị & Giám sát';
+
+  const search = String(document.getElementById('admin-support-search')?.value || '').trim().toLowerCase();
+  const filter = document.getElementById('admin-support-filter')?.value || 'all';
+
+  const filtered = allSupportSessionsCache
+    .filter((s) => {
+      if (filter === 'waiting' && s.lastRole !== 'customer') return false;
+      if (filter === 'replied' && s.lastRole === 'customer') return false;
+      if (!search) return true;
+      return (
+        String(s.senderName || '').toLowerCase().includes(search) ||
+        String(s.senderContact || '').toLowerCase().includes(search) ||
+        String(s.lastMessage || '').toLowerCase().includes(search)
+      );
+    })
+    .sort((a, b) => {
+      // Prioritize unanswered customer messages first, then newest timestamp
+      const aWait = a.lastRole === 'customer' ? 1 : 0;
+      const bWait = b.lastRole === 'customer' ? 1 : 0;
+      if (aWait !== bWait) return bWait - aWait;
+      return new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime();
+    });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<p class="muted" style="font-size:13px;padding:8px">Không có cuộc trò chuyện phù hợp.</p>';
     return;
   }
 
-  listEl.innerHTML = items
+  listEl.innerHTML = filtered
     .map((s) => {
       const active = s.sessionId === activeSupportSessionId;
+      const isWaiting = s.lastRole === 'customer';
       const contact = s.senderContact ? `<div class="muted" style="font-size:11px">${escapeHtml(s.senderContact)}</div>` : '';
-      const badge = s.lastRole === 'customer' ? '<span class="badge badge-warning" style="font-size:10px">Khách mới nhắn</span>' : '<span class="badge badge-success" style="font-size:10px">Đã trả lời</span>';
+      const time = new Date(s.lastAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const badge = isWaiting
+        ? '<span class="badge badge-warning" style="font-size:10px">Chờ trả lời</span>'
+        : '<span class="badge badge-success" style="font-size:10px">Đã trả lời</span>';
+      const hasDraft = Boolean(supportDraftsBySession[s.sessionId]?.trim());
+      const draftTag = hasDraft ? '<span style="font-size:10px;color:#b45309;font-weight:700">[Có nháp]</span> ' : '';
       return `
-        <button type="button" class="support-session-item" data-session-id="${escapeHtml(s.sessionId)}" style="text-align:left;padding:9px 10px;border-radius:10px;border:1px solid ${active ? '#ee4d2d' : '#e2e8f0'};background:${active ? '#fff7ed' : '#fff'};cursor:pointer">
+        <button type="button" class="support-session-item" data-session-id="${escapeHtml(s.sessionId)}" style="text-align:left;padding:9px 10px;border-radius:10px;border:1.5px solid ${active ? '#ee4d2d' : isWaiting ? '#fdba74' : '#e2e8f0'};background:${active ? '#fff7ed' : isWaiting ? '#fffbeb' : '#fff'};cursor:pointer">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <strong style="font-size:13px">${escapeHtml(s.senderName)}</strong>
+            <strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.senderName)}</strong>
             ${badge}
           </div>
           ${contact}
-          <div class="muted" style="font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(s.lastMessage)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px">
+            <div class="muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${draftTag}${escapeHtml(s.lastMessage)}</div>
+            <span class="muted" style="font-size:10.5px;flex-shrink:0">${time}</span>
+          </div>
         </button>`;
     })
     .join('');
 
   listEl.querySelectorAll('.support-session-item').forEach((btn) => {
     btn.addEventListener('click', () => {
-      activeSupportSessionId = btn.dataset.sessionId;
-      loadSupportSessions();
-      loadSupportThread(activeSupportSessionId);
+      const nextId = btn.dataset.sessionId;
+      const inputEl = document.getElementById('admin-support-reply-input');
+      if (activeSupportSessionId && inputEl) {
+        supportDraftsBySession[activeSupportSessionId] = inputEl.value;
+      }
+      activeSupportSessionId = nextId;
+      if (inputEl) {
+        inputEl.value = supportDraftsBySession[nextId] || '';
+      }
+      renderSupportSessionsList();
+      loadSupportThread(activeSupportSessionId, true);
     });
   });
+}
 
+async function loadSupportSessions(forceScroll = false) {
+  const listEl = document.getElementById('admin-support-sessions');
+  if (!listEl) return;
+  const data = await adminFetch('/api/admin/support/sessions');
+  allSupportSessionsCache = data.items || [];
+  renderSupportSessionsList();
   if (activeSupportSessionId) {
-    await loadSupportThread(activeSupportSessionId);
+    await loadSupportThread(activeSupportSessionId, forceScroll);
   }
 }
 
-async function loadSupportThread(sessionId) {
+async function loadSupportThread(sessionId, forceScroll = false) {
   const headEl = document.getElementById('admin-support-chat-head');
   const boxEl = document.getElementById('admin-support-messages');
   const inputEl = document.getElementById('admin-support-reply-input');
   const btnEl = document.getElementById('admin-support-reply-btn');
   if (!sessionId || !boxEl) return;
 
+  const sessionMeta = allSupportSessionsCache.find((s) => s.sessionId === sessionId);
   const data = await adminFetch(`/api/admin/support/sessions/${encodeURIComponent(sessionId)}/messages`);
+  if (sessionId !== activeSupportSessionId) return;
+
   const items = data.items || [];
-  const firstCustomer = items.find((m) => m.senderRole === 'customer');
-  headEl.textContent = `Đang chat với: ${firstCustomer ? firstCustomer.senderName : sessionId}`;
+  const customerName = sessionMeta?.senderName || items.find((m) => m.senderRole === 'customer')?.senderName || sessionId;
+  const contactPart = sessionMeta?.senderContact ? ` · ${escapeHtml(sessionMeta.senderContact)}` : '';
+  const userBtn = sessionMeta?.userId
+    ? `<button type="button" id="btn-support-view-user" class="btn btn-ghost" style="padding:5px 10px;font-size:12px">Xem đơn &amp; TK #${sessionMeta.userId}</button>`
+    : '';
+
+  headEl.innerHTML = `
+    <div>
+      <span>Đang trả lời: <strong style="color:#c2410c">${escapeHtml(customerName)}</strong></span>
+      <span class="muted" style="font-size:12px;font-weight:500">${contactPart}</span>
+    </div>
+    ${userBtn}`;
+
+  if (sessionMeta?.userId) {
+    document.getElementById('btn-support-view-user')?.addEventListener('click', () => {
+      openUserDetailModal(sessionMeta.userId);
+    });
+  }
+
   inputEl.disabled = false;
+  inputEl.placeholder = `Nhắn trả lời cho ${customerName}...`;
   btnEl.disabled = false;
 
+  const wasNearBottom = boxEl.scrollTop + boxEl.clientHeight >= boxEl.scrollHeight - 40;
   boxEl.innerHTML = items
     .map((m) => {
       const isStaff = m.senderRole === 'staff';
@@ -470,39 +552,76 @@ async function loadSupportThread(sessionId) {
         </div>`;
     })
     .join('');
-  boxEl.scrollTop = boxEl.scrollHeight;
+
+  if (forceScroll || wasNearBottom) {
+    boxEl.scrollTop = boxEl.scrollHeight;
+  }
 }
 
+document.getElementById('admin-support-search')?.addEventListener('input', renderSupportSessionsList);
+document.getElementById('admin-support-filter')?.addEventListener('change', renderSupportSessionsList);
+
+document.getElementById('admin-support-reply-input')?.addEventListener('input', (e) => {
+  if (activeSupportSessionId) {
+    supportDraftsBySession[activeSupportSessionId] = e.target.value;
+  }
+});
+
+document.querySelectorAll('.btn-quick-reply').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!activeSupportSessionId) return;
+    const inputEl = document.getElementById('admin-support-reply-input');
+    if (!inputEl) return;
+    inputEl.value = btn.dataset.reply || '';
+    supportDraftsBySession[activeSupportSessionId] = inputEl.value;
+    inputEl.focus();
+  });
+});
+
 document.getElementById('btn-refresh-support')?.addEventListener('click', () => {
-  loadSupportSessions().catch((err) => alert(err.message));
+  loadSupportSessions(true).catch((err) => alert(err.message));
 });
 
 document.getElementById('admin-support-reply-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!activeSupportSessionId) return;
+  const targetSessionId = activeSupportSessionId;
   const inputEl = document.getElementById('admin-support-reply-input');
   const btnEl = document.getElementById('admin-support-reply-btn');
   const message = inputEl.value.trim();
   if (!message) return;
   inputEl.value = '';
+  delete supportDraftsBySession[targetSessionId];
   btnEl.disabled = true;
   try {
-    await adminFetch(`/api/admin/support/sessions/${encodeURIComponent(activeSupportSessionId)}/reply`, {
+    await adminFetch(`/api/admin/support/sessions/${encodeURIComponent(targetSessionId)}/reply`, {
       method: 'POST',
       body: JSON.stringify({ message }),
     });
-    await loadSupportSessions();
+    await loadSupportSessions(true);
   } catch (err) {
     alert(err.message);
-    inputEl.value = message;
+    if (activeSupportSessionId === targetSessionId) {
+      inputEl.value = message;
+    }
+    supportDraftsBySession[targetSessionId] = message;
   } finally {
     btnEl.disabled = false;
     inputEl.focus();
   }
 });
 
+function startSupportPolling() {
+  if (supportPollTimer) clearInterval(supportPollTimer);
+  supportPollTimer = setInterval(() => {
+    if (!adminKey) return;
+    loadSupportSessions(false).catch(() => {});
+  }, 4000);
+}
+
 async function refreshAllAdminData() {
   await Promise.all([loadOverview(), loadUsers(), loadWithdrawals(), loadOrders(), loadAuditLogs(), loadSupportSessions()]);
+  startSupportPolling();
 }
 
 // Event Listeners
