@@ -1297,6 +1297,47 @@ async function bootstrapApp() {
   }
 }
 
+// Lock zoom on PC (Ctrl/Cmd + wheel/keys, trackpad pinch) and Mobile (pinch, iOS gestures)
+(function lockZoom() {
+  const prevent = (e) => e.preventDefault();
+
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+    },
+    { passive: false }
+  );
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0', 'Add', 'Subtract'].includes(e.key)) {
+      e.preventDefault();
+    }
+  });
+
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+    document.addEventListener(evt, prevent, { passive: false });
+  });
+
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    },
+    { passive: false }
+  );
+
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (e.touches.length > 1 || (typeof e.scale === 'number' && e.scale !== 1)) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+})();
+
 // Init
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
