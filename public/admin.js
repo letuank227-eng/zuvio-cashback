@@ -156,6 +156,14 @@ function renderUsersTable() {
             <button type="button" class="btn btn-ghost btn-adjust-balance" data-user-id="${u.id}" style="padding:6px 10px;font-size:12px">
               Điều chỉnh số dư
             </button>
+            <button type="button" class="btn btn-ghost btn-reset-password" data-user-id="${u.id}" style="padding:6px 10px;font-size:12px">
+              Đổi mật khẩu
+            </button>
+            ${
+              u.hasPin
+                ? `<button type="button" class="btn btn-ghost btn-reset-pin" data-user-id="${u.id}" style="padding:6px 10px;font-size:12px;color:#b91c1c">Xóa mã PIN</button>`
+                : ''
+            }
           </div>
         </td>
       </tr>`;
@@ -184,6 +192,54 @@ function renderUsersTable() {
       document.getElementById('adjust-feedback').classList.add('hidden');
       updateAdjustPreview();
       document.getElementById('adjust-balance-modal').classList.remove('hidden');
+    });
+  });
+
+  tbody.querySelectorAll('.btn-reset-password').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const uid = Number(btn.dataset.userId);
+      const user = allUsersCache.find((item) => item.id === uid);
+      if (!user) return;
+      const newPassword = window.prompt(
+        `Nhập mật khẩu mới cho #${user.id} ${user.fullName || user.email} (tối thiểu 6 ký tự):`
+      );
+      if (newPassword === null) return;
+      if (newPassword.length < 6) {
+        alert('Mật khẩu mới phải có ít nhất 6 ký tự.');
+        return;
+      }
+      btn.disabled = true;
+      try {
+        await adminFetch(`/api/admin/users/${uid}/reset-password`, {
+          method: 'POST',
+          body: JSON.stringify({ newPassword }),
+        });
+        alert(`Đã đổi mật khẩu mới cho #${user.id} (${user.email}).`);
+        await refreshAllAdminData();
+      } catch (err) {
+        alert(err.message);
+        btn.disabled = false;
+      }
+    });
+  });
+
+  tbody.querySelectorAll('.btn-reset-pin').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const uid = Number(btn.dataset.userId);
+      const user = allUsersCache.find((item) => item.id === uid);
+      if (!user) return;
+      if (!window.confirm(`Xóa mã PIN hiện tại của #${user.id} ${user.fullName || user.email}? Sau khi xóa, khách sẽ tự đặt mã PIN 6 số mới.`)) {
+        return;
+      }
+      btn.disabled = true;
+      try {
+        await adminFetch(`/api/admin/users/${uid}/reset-pin`, { method: 'POST' });
+        alert(`Đã xóa mã PIN của #${user.id}. Khách có thể tự tạo PIN mới.`);
+        await refreshAllAdminData();
+      } catch (err) {
+        alert(err.message);
+        btn.disabled = false;
+      }
     });
   });
 }

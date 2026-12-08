@@ -5,6 +5,7 @@ import { AuditLogRepository } from '../db/repositories/auditLogRepository.js';
 import { UserRepository } from '../db/repositories/userRepository.js';
 import { parseDbMoney, type BankInfo, type OrderStatus, type WithdrawalStatus } from '../db/types.js';
 import { normalizeVietnameseName } from '../services/nameNormalizer.js';
+import { hashPin } from '../services/pinCrypto.js';
 import { asyncHandler, parsePositiveIntParam, requireAdminKey } from './middleware.js';
 
 const adjustBalanceSchema = z
@@ -592,6 +593,64 @@ export function createAdminRoutes(
         links,
         withdrawals,
       });
+    })
+  );
+
+  router.post(
+    '/api/admin/users/:id/reset-pin',
+    asyncHandler(async (req, res) => {
+      const userId = parsePositiveIntParam(req.params.id, 'user id');
+      const result = await db.query<{ id: number; email: string }>(
+        `UPDATE users SET pin_hash = NULL, updated_at = NOW() WHERE id = $1 RETURNING id, email`,
+        [userId]
+      );
+      if (result.rows.length === 0) {
+        res.status(404).json({ error: 'Không tìm thấy tài khoản người dùng.' });
+        return;
+      }
+      await auditLogRepo
+        .log({
+          userId,
+          action: 'PIN_RESET_BY_ADMIN',
+          actor: 'admin',
+          details: { email: result.rows[0]?.email },
+        })
+        .catch(() => {});
+      res.json({ ok: true, message: 'Đã xóa mã PIN cũ. Khách có thể tự tạo PIN 6 số mới.' });
+    })
+  );
+
+  router.post(
+    '/api/admin/users/:id/reset-password',
+    asyncHandler(async (req, res) => {
+      const userId = parsePositiveIntParam(req.params.id, 'user id');
+      const body = z
+        .object({
+          newPassword: z
+            .string()
+            .min(6, 'Mật khẩu mới phải có ít nhất 6 ký tự.')
+            .max(100, 'Mật khẩu mới tối đa 100 ký tự.'),
+        })
+        .parse(req.body);
+
+      const passwordHash = hashPin(body.newPassword);
+      const result = await db.query<{ id: number; email: string }>(
+        `UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1 RETURNING id, email`,
+        [userId, passwordHash]
+      );
+      if (result.rows.length === 0) {
+        res.status(404).json({ error: 'Không tìm thấy tài khoản người dùng.' });
+        return;
+      }
+      await auditLogRepo
+        .log({
+          userId,
+          action: 'PASSWORD_RESET_BY_ADMIN',
+          actor: 'admin',
+          details: { email: result.rows[0]?.email },
+        })
+        .catch(() => {});
+      res.json({ ok: true, message: 'Đã đặt lại mật khẩu mới cho khách.' });
     })
   );
 
