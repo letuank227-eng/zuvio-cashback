@@ -1304,4 +1304,9 @@ async function bootstrapApp() {
 }
 
 // Init
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
 bootstrapApp();
