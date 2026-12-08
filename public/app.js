@@ -1011,12 +1011,6 @@ document.getElementById('bank-form').addEventListener('submit', (e) => {
 document.getElementById('auth-tab-login').addEventListener('click', () => switchAuthTab('login'));
 document.getElementById('auth-tab-register').addEventListener('click', () => switchAuthTab('register'));
 
-document.getElementById('btn-quick-test-login').addEventListener('click', () => {
-  document.getElementById('login-email').value = 'user@hoantien.vn';
-  document.getElementById('login-password').value = '123456';
-  document.getElementById('login-form').requestSubmit();
-});
-
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fb = document.getElementById('login-feedback');
