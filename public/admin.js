@@ -174,13 +174,15 @@ function renderUsersTable() {
       const uid = Number(btn.dataset.userId);
       const user = allUsersCache.find((item) => item.id === uid);
       if (!user) return;
+      activeAdjustUser = user;
       document.getElementById('adjust-user-id').value = String(user.id);
       document.getElementById('adjust-user-info').textContent =
         `#${user.id} ${user.fullName || user.email} · Chờ duyệt: ${formatVnd(user.pendingBalance)} · Khả dụng: ${formatVnd(user.availableBalance)}`;
-      document.getElementById('adjust-pending-delta').value = '0';
-      document.getElementById('adjust-available-delta').value = '0';
+      document.getElementById('adjust-pending-delta').value = '';
+      document.getElementById('adjust-available-delta').value = '';
       document.getElementById('adjust-reason').value = '';
       document.getElementById('adjust-feedback').classList.add('hidden');
+      updateAdjustPreview();
       document.getElementById('adjust-balance-modal').classList.remove('hidden');
     });
   });
@@ -394,14 +396,55 @@ document.getElementById('btn-close-adjust').addEventListener('click', () => {
   document.getElementById('adjust-balance-modal').classList.add('hidden');
 });
 
+let activeAdjustUser = null;
+
+function parseSignedIntInput(raw) {
+  const cleaned = String(raw || '').replace(/[^\d-]/g, '');
+  if (!cleaned || cleaned === '-') return 0;
+  const normalized = cleaned.startsWith('-')
+    ? '-' + cleaned.slice(1).replace(/-/g, '')
+    : cleaned.replace(/-/g, '');
+  const n = Number.parseInt(normalized, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function sanitizeSignedIntField(el) {
+  const raw = String(el.value || '');
+  const isNeg = raw.trimStart().startsWith('-');
+  const digits = raw.replace(/\D/g, '');
+  el.value = (isNeg ? '-' : '') + digits;
+}
+
+function updateAdjustPreview() {
+  const previewEl = document.getElementById('adjust-preview');
+  if (!previewEl || !activeAdjustUser) return;
+  const pDelta = parseSignedIntInput(document.getElementById('adjust-pending-delta').value);
+  const aDelta = parseSignedIntInput(document.getElementById('adjust-available-delta').value);
+  const nextPending = Math.round((activeAdjustUser.pendingBalance + pDelta) * 100) / 100;
+  const nextAvailable = Math.round((activeAdjustUser.availableBalance + aDelta) * 100) / 100;
+  previewEl.innerHTML =
+    `Sau điều chỉnh → Chờ duyệt: <strong>${formatVnd(nextPending)}</strong> · Khả dụng: <strong>${formatVnd(nextAvailable)}</strong>`;
+}
+
+['adjust-pending-delta', 'adjust-available-delta'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('input', () => {
+    sanitizeSignedIntField(el);
+    updateAdjustPreview();
+  });
+});
+
 document.getElementById('adjust-balance-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fb = document.getElementById('adjust-feedback');
   fb.classList.add('hidden');
   const userId = document.getElementById('adjust-user-id').value;
-  const pendingDelta = Number(document.getElementById('adjust-pending-delta').value || 0);
-  const availableDelta = Number(document.getElementById('adjust-available-delta').value || 0);
+  const pendingDelta = parseSignedIntInput(document.getElementById('adjust-pending-delta').value);
+  const availableDelta = parseSignedIntInput(document.getElementById('adjust-available-delta').value);
   const reason = document.getElementById('adjust-reason').value.trim();
+  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
+  if (submitBtn) submitBtn.disabled = true;
 
   try {
     await adminFetch(`/api/admin/users/${userId}/adjust-balance`, {
@@ -414,6 +457,8 @@ document.getElementById('adjust-balance-form').addEventListener('submit', async 
     fb.className = 'alert alert-error';
     fb.textContent = err.message;
     fb.classList.remove('hidden');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 });
 

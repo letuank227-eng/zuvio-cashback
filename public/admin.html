@@ -364,12 +364,13 @@
         <input id="adjust-user-id" type="hidden" />
         <label>
           Cộng / trừ Tiền chờ duyệt (₫) — nhập số âm để trừ
-          <input id="adjust-pending-delta" type="number" step="1000" value="0" />
+          <input id="adjust-pending-delta" type="text" inputmode="numeric" autocomplete="off" placeholder="0 (vd: 50000 hoặc -50000)" />
         </label>
         <label>
           Cộng / trừ Số dư khả dụng (₫) — nhập số âm để trừ
-          <input id="adjust-available-delta" type="number" step="1000" value="0" />
+          <input id="adjust-available-delta" type="text" inputmode="numeric" autocomplete="off" placeholder="0 (vd: 50000 hoặc -50000)" />
         </label>
+        <div id="adjust-preview" class="muted" style="font-size:13px;padding:8px 10px;background:#fff7ed;border-radius:10px;border:1px solid #fed7aa"></div>
         <label>
           Lý do can thiệp (bắt buộc lưu nhật ký)
           <input id="adjust-reason" type="text" required minlength="3" placeholder="Ví dụ: Bù hoàn tiền đơn lỗi / Thu hồi gian lận" />
