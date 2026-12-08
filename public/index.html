@@ -610,17 +610,50 @@
         <small>Chat trực tiếp ngay</small>
       </span>
     </a>
-    <a
+    <button
+      id="btn-open-cskh-chat"
       class="support-pill support-cskh"
-      href="tel:0368737274"
-      title="Liên hệ CSKH 24/7"
+      type="button"
+      title="Mở hộp chat CSKH 24/7"
     >
       <span class="support-badge">24/7</span>
       <span class="support-text">
         <strong>CSKH 24/7</strong>
         <small>Hỗ trợ 24/7</small>
       </span>
-    </a>
+    </button>
+  </div>
+
+  <!-- CSKH 24/7 LIVE CHAT BOX -->
+  <div id="cskh-chat-box" class="cskh-chat-box hidden" role="dialog" aria-label="Chat CSKH 24/7">
+    <div class="cskh-chat-head">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="cskh-online-dot"></span>
+        <div>
+          <strong style="display:block;font-size:14px;line-height:1.2">CSKH 24/7</strong>
+          <small style="font-size:11px;opacity:0.9">Nhân viên ZUVIO đang trực tuyến</small>
+        </div>
+      </div>
+      <button id="btn-close-cskh-chat" class="cskh-close-btn" type="button" aria-label="Đóng chat">✕</button>
+    </div>
+
+    <div id="cskh-guest-bar" class="cskh-guest-bar hidden">
+      <input id="cskh-guest-contact" type="text" maxlength="80" placeholder="Tên hoặc SĐT của bạn (không bắt buộc)" />
+    </div>
+
+    <div id="cskh-chat-messages" class="cskh-chat-messages"></div>
+
+    <form id="cskh-chat-form" class="cskh-chat-form">
+      <input
+        id="cskh-chat-input"
+        type="text"
+        maxlength="1500"
+        autocomplete="off"
+        placeholder="Nhập tin nhắn gửi nhân viên trực..."
+        required
+      />
+      <button class="btn btn-primary" type="submit" style="padding:9px 14px;font-size:13px">Gửi</button>
+    </form>
   </div>
 
   <!-- PROMO GUIDE & RULES POPUP MODAL -->

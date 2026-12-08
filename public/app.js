@@ -1297,6 +1297,129 @@ async function bootstrapApp() {
   }
 }
 
+// CSKH 24/7 Live Chat Box
+(function initCskhChat() {
+  const openBtn = document.getElementById('btn-open-cskh-chat');
+  const closeBtn = document.getElementById('btn-close-cskh-chat');
+  const chatBox = document.getElementById('cskh-chat-box');
+  const floatingWrap = document.querySelector('.floating-support');
+  const msgBox = document.getElementById('cskh-chat-messages');
+  const form = document.getElementById('cskh-chat-form');
+  const input = document.getElementById('cskh-chat-input');
+  const guestBar = document.getElementById('cskh-guest-bar');
+  const guestContact = document.getElementById('cskh-guest-contact');
+
+  if (!openBtn || !closeBtn || !chatBox || !msgBox || !form || !input) return;
+
+  let pollTimer = null;
+
+  function getSessionId() {
+    if (state.userId) return `user_${state.userId}`;
+    let sid = localStorage.getItem('zuvio_chat_session');
+    if (!sid) {
+      sid = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      localStorage.setItem('zuvio_chat_session', sid);
+    }
+    return sid;
+  }
+
+  function renderMessages(items) {
+    const welcome = `
+      <div class="cskh-msg cskh-msg-staff">
+        Xin chào! Nhân viên trực ZUVIO đang sẵn sàng hỗ trợ bạn (đơn hoàn tiền, rút tiền, quên PIN/mật khẩu). Bạn cần hỗ trợ gì ạ?
+      </div>`;
+    const rows = (items || [])
+      .map((m) => {
+        const cls = m.senderRole === 'customer' ? 'cskh-msg cskh-msg-customer' : 'cskh-msg cskh-msg-staff';
+        const time = new Date(m.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="${cls}">${escapeHtml(m.message)}<span class="cskh-msg-time">${time}</span></div>`;
+      })
+      .join('');
+    const shouldScroll = msgBox.scrollTop + msgBox.clientHeight >= msgBox.scrollHeight - 40;
+    msgBox.innerHTML = welcome + rows;
+    if (shouldScroll || items.length === 0) {
+      msgBox.scrollTop = msgBox.scrollHeight;
+    }
+  }
+
+  async function loadMessages() {
+    try {
+      const sid = encodeURIComponent(getSessionId());
+      const data = await apiFetch(`/api/support/messages?sessionId=${sid}`);
+      renderMessages(data.items || []);
+    } catch {
+      // Ignore transient network errors during polling
+    }
+  }
+
+  function openChat() {
+    if (state.userId) {
+      guestBar.classList.add('hidden');
+    } else {
+      guestBar.classList.remove('hidden');
+      guestContact.value = localStorage.getItem('zuvio_chat_guest_contact') || '';
+    }
+    chatBox.classList.remove('hidden');
+    if (floatingWrap) floatingWrap.classList.add('hidden');
+    loadMessages().then(() => {
+      msgBox.scrollTop = msgBox.scrollHeight;
+    });
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(loadMessages, 4000);
+    setTimeout(() => input.focus(), 60);
+  }
+
+  function closeChat() {
+    chatBox.classList.add('hidden');
+    if (floatingWrap) floatingWrap.classList.remove('hidden');
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  openBtn.addEventListener('click', openChat);
+  closeBtn.addEventListener('click', closeChat);
+
+  if (guestContact) {
+    guestContact.addEventListener('input', () => {
+      localStorage.setItem('zuvio_chat_guest_contact', guestContact.value.trim());
+    });
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    input.value = '';
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const senderName = state.user?.fullName || state.user?.email || guestContact?.value.trim() || 'Khách hàng';
+      const senderContact = state.user?.phone || state.user?.email || guestContact?.value.trim() || '';
+      await apiFetch('/api/support/messages', {
+        method: 'POST',
+        body: JSON.stringify({
+          sessionId: getSessionId(),
+          userId: state.userId || null,
+          senderName,
+          senderContact,
+          message: text,
+        }),
+      });
+      await loadMessages();
+      msgBox.scrollTop = msgBox.scrollHeight;
+    } catch (err) {
+      alert(err.message || 'Không gửi được tin nhắn, vui lòng thử lại.');
+      input.value = text;
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+      input.focus();
+    }
+  });
+})();
+
 // Lock zoom on PC (Ctrl/Cmd + wheel/keys, trackpad pinch) and Mobile (pinch, iOS gestures)
 (function lockZoom() {
   const prevent = (e) => e.preventDefault();

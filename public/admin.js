@@ -403,8 +403,106 @@ async function loadAuditLogs() {
     .join('');
 }
 
+let activeSupportSessionId = null;
+
+async function loadSupportSessions() {
+  const listEl = document.getElementById('admin-support-sessions');
+  if (!listEl) return;
+  const data = await adminFetch('/api/admin/support/sessions');
+  const items = data.items || [];
+  if (items.length === 0) {
+    listEl.innerHTML = '<p class="muted" style="font-size:13px;padding:8px">Chưa có cuộc trò chuyện nào.</p>';
+    return;
+  }
+
+  listEl.innerHTML = items
+    .map((s) => {
+      const active = s.sessionId === activeSupportSessionId;
+      const contact = s.senderContact ? `<div class="muted" style="font-size:11px">${escapeHtml(s.senderContact)}</div>` : '';
+      const badge = s.lastRole === 'customer' ? '<span class="badge badge-warning" style="font-size:10px">Khách mới nhắn</span>' : '<span class="badge badge-success" style="font-size:10px">Đã trả lời</span>';
+      return `
+        <button type="button" class="support-session-item" data-session-id="${escapeHtml(s.sessionId)}" style="text-align:left;padding:9px 10px;border-radius:10px;border:1px solid ${active ? '#ee4d2d' : '#e2e8f0'};background:${active ? '#fff7ed' : '#fff'};cursor:pointer">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong style="font-size:13px">${escapeHtml(s.senderName)}</strong>
+            ${badge}
+          </div>
+          ${contact}
+          <div class="muted" style="font-size:12px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(s.lastMessage)}</div>
+        </button>`;
+    })
+    .join('');
+
+  listEl.querySelectorAll('.support-session-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeSupportSessionId = btn.dataset.sessionId;
+      loadSupportSessions();
+      loadSupportThread(activeSupportSessionId);
+    });
+  });
+
+  if (activeSupportSessionId) {
+    await loadSupportThread(activeSupportSessionId);
+  }
+}
+
+async function loadSupportThread(sessionId) {
+  const headEl = document.getElementById('admin-support-chat-head');
+  const boxEl = document.getElementById('admin-support-messages');
+  const inputEl = document.getElementById('admin-support-reply-input');
+  const btnEl = document.getElementById('admin-support-reply-btn');
+  if (!sessionId || !boxEl) return;
+
+  const data = await adminFetch(`/api/admin/support/sessions/${encodeURIComponent(sessionId)}/messages`);
+  const items = data.items || [];
+  const firstCustomer = items.find((m) => m.senderRole === 'customer');
+  headEl.textContent = `Đang chat với: ${firstCustomer ? firstCustomer.senderName : sessionId}`;
+  inputEl.disabled = false;
+  btnEl.disabled = false;
+
+  boxEl.innerHTML = items
+    .map((m) => {
+      const isStaff = m.senderRole === 'staff';
+      const time = new Date(m.createdAt).toLocaleString('vi-VN');
+      return `
+        <div style="align-self:${isStaff ? 'flex-end' : 'flex-start'};max-width:78%;padding:8px 12px;border-radius:12px;background:${isStaff ? '#ee4d2d' : '#ffffff'};color:${isStaff ? '#ffffff' : '#111827'};border:${isStaff ? 'none' : '1px solid #e2e8f0'};font-size:13px;line-height:1.45">
+          <div>${escapeHtml(m.message)}</div>
+          <div style="font-size:10px;opacity:0.75;margin-top:3px">${time}</div>
+        </div>`;
+    })
+    .join('');
+  boxEl.scrollTop = boxEl.scrollHeight;
+}
+
+document.getElementById('btn-refresh-support')?.addEventListener('click', () => {
+  loadSupportSessions().catch((err) => alert(err.message));
+});
+
+document.getElementById('admin-support-reply-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeSupportSessionId) return;
+  const inputEl = document.getElementById('admin-support-reply-input');
+  const btnEl = document.getElementById('admin-support-reply-btn');
+  const message = inputEl.value.trim();
+  if (!message) return;
+  inputEl.value = '';
+  btnEl.disabled = true;
+  try {
+    await adminFetch(`/api/admin/support/sessions/${encodeURIComponent(activeSupportSessionId)}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+    await loadSupportSessions();
+  } catch (err) {
+    alert(err.message);
+    inputEl.value = message;
+  } finally {
+    btnEl.disabled = false;
+    inputEl.focus();
+  }
+});
+
 async function refreshAllAdminData() {
-  await Promise.all([loadOverview(), loadUsers(), loadWithdrawals(), loadOrders(), loadAuditLogs()]);
+  await Promise.all([loadOverview(), loadUsers(), loadWithdrawals(), loadOrders(), loadAuditLogs(), loadSupportSessions()]);
 }
 
 // Event Listeners

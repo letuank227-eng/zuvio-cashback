@@ -1151,6 +1151,14 @@ select:focus {
   .support-pill {
     padding: 8px 12px;
   }
+
+  .cskh-chat-box {
+    right: 10px;
+    left: 10px;
+    bottom: 76px;
+    width: auto;
+    height: 410px;
+  }
 }
 
 /* Floating Support Widget (Zalo + CSKH 24/7) */
@@ -1222,4 +1230,133 @@ select:focus {
 .support-text small {
   font-size: 11px;
   color: var(--muted);
+}
+
+.support-pill {
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+/* CSKH 24/7 Live Chat Box */
+.cskh-chat-box {
+  position: fixed;
+  right: 18px;
+  bottom: 20px;
+  z-index: 60;
+  width: 350px;
+  height: 440px;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 18px 45px rgba(17, 24, 39, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cskh-chat-box.hidden {
+  display: none !important;
+}
+
+.cskh-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #ee4d2d, #ff6b2c);
+  color: #ffffff;
+}
+
+.cskh-online-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.35);
+  flex-shrink: 0;
+}
+
+.cskh-close-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cskh-guest-bar {
+  padding: 8px 10px;
+  background: #fff7ed;
+  border-bottom: 1px solid #fed7aa;
+}
+
+.cskh-guest-bar input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #fdba74;
+  border-radius: 10px;
+  font-size: 12.5px;
+  background: #ffffff;
+}
+
+.cskh-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  background: #f9fafb;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cskh-msg {
+  max-width: 82%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.cskh-msg-staff {
+  align-self: flex-start;
+  background: #ffffff;
+  color: var(--text);
+  border: 1px solid #e5e7eb;
+  border-bottom-left-radius: 4px;
+}
+
+.cskh-msg-customer {
+  align-self: flex-end;
+  background: var(--primary);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.cskh-msg-time {
+  display: block;
+  font-size: 10px;
+  opacity: 0.7;
+  margin-top: 3px;
+}
+
+.cskh-chat-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  background: #ffffff;
+  border-top: 1px solid #e5e7eb;
+}
+
+.cskh-chat-form input {
+  flex: 1;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  font-size: 13px;
 }
