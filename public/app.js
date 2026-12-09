@@ -277,7 +277,8 @@ async function loadStores() {
     }
     grid.innerHTML = items
       .map((c) => {
-        const title = c.category_name || c.name || c.campaign_id;
+        const brand = getPlatformBrand(`${c.merchant || ''} ${c.name || ''} ${c.category_name || ''}`);
+        const title = brand.name !== 'Sàn TMĐT' ? brand.name : (c.category_name || c.name || c.campaign_id);
         const cashbackShare = 0.8;
         let rateText = 'Hoàn theo ngành hàng';
         const rawMaxCom = String(c.max_com || '').trim();
@@ -301,7 +302,6 @@ async function loadStores() {
             rateText = `Hoàn đến ${Math.round(pct * cashbackShare * 10) / 10}%`;
           }
         }
-        const brand = getPlatformBrand(`${c.merchant || ''} ${c.name || ''} ${c.category_name || ''}`);
         return `
       <div class="store-card">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
@@ -439,7 +439,7 @@ function getPlatformBrand(rawUrl) {
   }
   if (url.includes('tiktok')) {
     return {
-      name: 'TikTok Shop',
+      name: 'TikTok',
       svg: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="6" fill="#111827"/><path d="M15.8 6.5c.7.9 1.6 1.5 2.7 1.6v2.2c-1 0-1.9-.3-2.7-.8v4.2a4.3 4.3 0 1 1-4.3-4.3c.3 0 .6 0 .9.1v2.3a2 2 0 1 0 1.2 1.9V5.5h2.2v1Z" fill="#fff"/><path d="M16.4 6.2c.6.8 1.4 1.3 2.3 1.4v1.7c-.9 0-1.7-.3-2.3-.7v4.1a4 4 0 0 1-4 4c-.7 0-1.4-.2-1.9-.5a4 4 0 0 0 5.9-3.5V6.2Z" fill="#25F4EE" opacity="0.65"/></svg>`,
       bg: '#f3f4f6',
       border: '#d1d5db',

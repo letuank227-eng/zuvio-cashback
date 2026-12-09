@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zuvio-pwa-v1';
+const CACHE_NAME = 'zuvio-pwa-v2';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
