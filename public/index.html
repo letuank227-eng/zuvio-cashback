@@ -97,7 +97,7 @@
       <nav class="desktop-nav" aria-label="Menu chính">
         <button class="nav-pill active" data-tab="home" type="button">Trang chủ</button>
         <button class="nav-pill" data-tab="deals" type="button">Mã giảm giá</button>
-        <button class="nav-pill" data-tab="orders" type="button">Đơn hoàn tiền</button>
+        <button class="nav-pill" data-tab="orders" type="button">Theo dõi</button>
         <button class="nav-pill" data-tab="account" type="button">Tài khoản &amp; Ngân hàng</button>
       </nav>
 
@@ -118,7 +118,7 @@
             <div class="user-menu-divider"></div>
             <button class="user-menu-item nav-pill active" data-tab="home" type="button">Trang chủ</button>
             <button class="user-menu-item nav-pill" data-tab="deals" type="button">Mã giảm giá</button>
-            <button class="user-menu-item nav-pill" data-tab="orders" type="button">Đơn hoàn tiền</button>
+            <button class="user-menu-item nav-pill" data-tab="orders" type="button">Theo dõi</button>
             <button class="user-menu-item nav-pill" data-tab="referral" type="button">Mã giới thiệu</button>
             <button class="user-menu-item nav-pill" data-tab="guide" type="button">Cẩm nang &amp; Quy định</button>
             <button class="user-menu-item nav-pill" data-tab="account" type="button">Tài khoản &amp; Ngân hàng</button>
@@ -307,33 +307,54 @@
         </div>
       </section>
 
-      <!-- TAB: ORDERS -->
+      <!-- TAB: ORDERS / THEO DOI -->
       <section id="tab-orders" class="tab-panel">
         <div class="card" style="margin-bottom:16px">
-          <div class="section-head" style="margin-bottom:12px">
+          <div class="section-head" style="margin-bottom:12px;gap:12px;flex-wrap:wrap">
             <div>
-              <h3 style="margin-bottom:2px">Theo dõi hoàn tiền &amp; rút tiền</h3>
-              <p class="muted" style="margin:0;font-size:13px">Tổng hợp trạng thái đơn hàng từ lúc chờ duyệt đến khi hoàn tiền và rút về ngân hàng</p>
+              <h3 style="margin-bottom:2px">Theo dõi đơn hàng</h3>
+              <p class="muted" style="margin:0;font-size:13px">Dữ liệu từ AT: số lần click, đơn hàng, giá trị đơn hàng, hoa hồng và trạng thái xét duyệt</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span id="at-sync-status" class="muted" style="font-size:12px">Tự động cập nhật khi có dữ liệu AT</span>
+              <button id="btn-sync-at-now" class="btn btn-ghost" type="button" style="padding:8px 14px;font-size:13px">
+                Cập nhật AT ngay
+              </button>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+            <div style="padding:14px;border-radius:14px;border:1px solid #e0e7ff;background:#eef2ff">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Số lần click</div>
+              <strong id="stat-click-count" style="font-size:18px;color:#4338ca;display:block">0</strong>
+              <span class="muted" style="font-size:12px">Lượt mở link mua sắm</span>
+            </div>
+            <div style="padding:14px;border-radius:14px;border:1px solid #e5e7eb;background:#f9fafb">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Đơn hàng</div>
+              <strong id="stat-total-orders" style="font-size:18px;color:#111827;display:block">0</strong>
+              <span class="muted" style="font-size:12px">Tổng đơn ghi nhận từ AT</span>
+            </div>
+            <div style="padding:14px;border-radius:14px;border:1px solid #cffafe;background:#ecfeff">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Giá trị đơn hàng</div>
+              <strong id="stat-total-order-amount" style="font-size:18px;color:#0e7490;display:block">0 ₫</strong>
+              <span class="muted" style="font-size:12px">Tổng giá trị đã mua</span>
+            </div>
+            <div style="padding:14px;border-radius:14px;border:1px solid #fed7aa;background:#fff7ed">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Hoa hồng</div>
+              <strong id="stat-total-cashback" style="font-size:18px;color:#ea580c;display:block">0 ₫</strong>
+              <span id="stat-ready-sub" class="muted" style="font-size:12px">Khả dụng: 0 ₫</span>
+            </div>
             <button type="button" class="order-stat-card" data-filter-status="PENDING" style="text-align:left;padding:14px;border-radius:14px;border:1px solid #fde68a;background:#fffbeb;cursor:pointer">
-              <div class="muted" style="font-size:12px;margin-bottom:4px">Đang chờ xét duyệt</div>
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Tổng số tạm duyệt</div>
               <strong id="stat-pending-amount" style="font-size:18px;color:#b45309;display:block">0 ₫</strong>
               <span id="stat-pending-count" class="muted" style="font-size:12px">0 đơn hàng</span>
             </button>
-            <div style="padding:14px;border-radius:14px;border:1px solid #fed7aa;background:#fff7ed">
-              <div class="muted" style="font-size:12px;margin-bottom:4px">Chờ hoàn / Khả dụng</div>
-              <strong id="stat-ready-amount" style="font-size:18px;color:#ea580c;display:block">0 ₫</strong>
-              <span id="stat-ready-sub" class="muted" style="font-size:12px">Sẵn sàng rút từ 50.000 ₫</span>
-            </div>
             <button type="button" class="order-stat-card" data-filter-status="APPROVED" style="text-align:left;padding:14px;border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4;cursor:pointer">
-              <div class="muted" style="font-size:12px;margin-bottom:4px">Đơn đã hoàn</div>
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Được phê duyệt</div>
               <strong id="stat-approved-amount" style="font-size:18px;color:#15803d;display:block">0 ₫</strong>
               <span id="stat-approved-count" class="muted" style="font-size:12px">0 đơn thành công</span>
             </button>
             <button type="button" class="order-stat-card" data-filter-status="REJECTED" style="text-align:left;padding:14px;border-radius:14px;border:1px solid #fecaca;background:#fef2f2;cursor:pointer">
-              <div class="muted" style="font-size:12px;margin-bottom:4px">Đơn đã hủy</div>
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Bị hủy</div>
               <strong id="stat-rejected-amount" style="font-size:18px;color:#b91c1c;display:block">0 ₫</strong>
               <span id="stat-rejected-count" class="muted" style="font-size:12px">0 đơn bị hủy</span>
             </button>
@@ -348,31 +369,40 @@
         <div class="card">
           <div class="section-head">
             <div>
-              <h3>Lịch sử hoàn tiền của tôi</h3>
-              <p class="muted" style="margin:2px 0 0;font-size:13px">Theo dõi trạng thái tiền hoàn từ các đơn hàng bạn đã mua</p>
+              <h3>Chi tiết đơn hàng theo dõi</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:13px">Hoa hồng, giá trị đơn hàng và trạng thái từng đơn đổ về từ AT</p>
             </div>
             <div class="order-controls">
               <select id="order-status-filter">
                 <option value="">Tất cả đơn hàng</option>
-                <option value="PENDING">Đang chờ xét duyệt</option>
-                <option value="APPROVED">Đơn đã hoàn</option>
-                <option value="REJECTED">Đơn đã hủy</option>
+                <option value="PENDING">Tạm duyệt</option>
+                <option value="APPROVED">Được phê duyệt</option>
+                <option value="REJECTED">Bị hủy</option>
               </select>
             </div>
           </div>
 
           <div id="orders-list" class="orders-list">
-            <p class="muted">Đang tải đơn hàng...</p>
+            <p class="muted">Đang tải dữ liệu theo dõi...</p>
           </div>
         </div>
 
         <div class="card">
           <div class="section-head">
-            <h3>Lịch sử rút tiền</h3>
-            <span class="muted" style="font-size:13px">Theo dõi các lệnh rút về ngân hàng</span>
+            <div>
+              <h3>Lịch sử nạp rút</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:13px">Theo dõi tiền hoàn cộng vào ví (nạp) và các lệnh rút về ngân hàng (rút)</p>
+            </div>
+            <div class="order-controls">
+              <select id="wallet-history-filter">
+                <option value="all">Tất cả nạp &amp; rút</option>
+                <option value="deposit">Nạp (Tiền vào ví)</option>
+                <option value="withdraw">Rút (Về ngân hàng)</option>
+              </select>
+            </div>
           </div>
           <div id="withdrawals-list" class="orders-list">
-            <p class="muted">Chưa có lệnh rút tiền nào.</p>
+            <p class="muted">Chưa có giao dịch nạp rút nào.</p>
           </div>
         </div>
 
@@ -586,7 +616,7 @@
     </button>
     <button class="nav-pill" data-tab="orders" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-      <span>Đơn hoàn</span>
+      <span>Theo dõi</span>
     </button>
     <button class="nav-pill" data-tab="account" type="button">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>

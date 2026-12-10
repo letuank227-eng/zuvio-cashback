@@ -77,4 +77,47 @@ export class AffiliateLinkRepository {
     );
     return result.rows.map(mapAffiliateLinkRow);
   }
+
+  async incrementClickCount(
+    linkId: number,
+    client: DbClient = this.defaultClient
+  ): Promise<void> {
+    try {
+      await client.query(
+        `UPDATE affiliate_links
+         SET click_count = COALESCE(click_count, 1) + 1
+         WHERE id = $1`,
+        [linkId]
+      );
+    } catch (err) {
+      // Ignore if migration 008_link_click_count.sql has not been applied yet
+      const code = (err as { code?: string } | null)?.code;
+      if (code !== '42703') throw err;
+    }
+  }
+
+  async getClickCountByUserId(
+    userId: number,
+    client: DbClient = this.defaultClient
+  ): Promise<number> {
+    try {
+      const result = await client.query<{ total_clicks: string | number }>(
+        `SELECT COALESCE(SUM(COALESCE(click_count, 1)), 0) AS total_clicks
+         FROM affiliate_links
+         WHERE user_id = $1`,
+        [userId]
+      );
+      return Number(result.rows[0]?.total_clicks ?? 0) || 0;
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code !== '42703') throw err;
+      const fallback = await client.query<{ total_clicks: string | number }>(
+        `SELECT COUNT(*) AS total_clicks
+         FROM affiliate_links
+         WHERE user_id = $1`,
+        [userId]
+      );
+      return Number(fallback.rows[0]?.total_clicks ?? 0) || 0;
+    }
+  }
 }

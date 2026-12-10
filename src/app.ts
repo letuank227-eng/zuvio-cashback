@@ -91,7 +91,7 @@ export function createApp(deps: AppDependencies): Express {
       linkRepo: deps.linkRepo,
     })
   );
-  app.use(createOrderRoutes({ orderRepo: deps.orderRepo }));
+  app.use(createOrderRoutes({ orderRepo: deps.orderRepo, linkRepo: deps.linkRepo }));
   app.use(
     createWithdrawalRoutes({
       withdrawalService: deps.withdrawalService,

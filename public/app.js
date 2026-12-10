@@ -119,14 +119,38 @@ function formatVnd(amount) {
 }
 
 function friendlyStatusBadge(status) {
-  if (status === 'APPROVED') return '<span class="badge badge-success">Đã hoàn vào ví</span>';
-  if (status === 'REJECTED') return '<span class="badge badge-danger">Đã hủy</span>';
-  return '<span class="badge badge-warning">Đang chờ xác nhận</span>';
+  if (status === 'APPROVED') return '<span class="badge badge-success">Được phê duyệt</span>';
+  if (status === 'REJECTED') return '<span class="badge badge-danger">Bị hủy</span>';
+  return '<span class="badge badge-warning">Tạm duyệt</span>';
+}
+
+let ordersAutoPollTimer = null;
+
+function stopOrdersAutoPoll() {
+  if (ordersAutoPollTimer) {
+    clearInterval(ordersAutoPollTimer);
+    ordersAutoPollTimer = null;
+  }
+}
+
+function startOrdersAutoPoll() {
+  stopOrdersAutoPoll();
+  ordersAutoPollTimer = setInterval(() => {
+    const ordersTab = document.getElementById('tab-orders');
+    if (
+      state.userId &&
+      ordersTab &&
+      ordersTab.classList.contains('active') &&
+      document.visibilityState === 'visible'
+    ) {
+      loadOrders({ sync: true, silent: true });
+    }
+  }, 30_000);
 }
 
 function switchTab(tabName) {
   if ((tabName === 'orders' || tabName === 'account' || tabName === 'referral') && !state.userId) {
-    requireLoggedIn('Vui lòng đăng nhập hoặc đăng ký tài khoản để xem thông tin tài khoản, đơn hoàn tiền và mã giới thiệu của bạn.');
+    requireLoggedIn('Vui lòng đăng nhập hoặc đăng ký tài khoản để xem thông tin tài khoản, theo dõi đơn hàng và mã giới thiệu của bạn.');
     return;
   }
   document.body.classList.toggle('tab-not-home', tabName !== 'home');
@@ -141,9 +165,12 @@ function switchTab(tabName) {
     loadVouchers();
   }
   if (tabName === 'orders') {
-    loadOrders();
+    loadOrders({ sync: true });
     loadWithdrawals();
     loadRecentLinks();
+    startOrdersAutoPoll();
+  } else {
+    stopOrdersAutoPoll();
   }
   if (tabName === 'referral' && state.userId) {
     loadUserReferrals(state.userId);
@@ -320,23 +347,75 @@ async function loadStores() {
   }
 }
 
-async function loadOrders() {
+async function loadOrders(options = {}) {
   const list = document.getElementById('orders-list');
-  const status = document.getElementById('order-status-filter').value;
-  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  const statusEl = document.getElementById('order-status-filter');
+  const status = statusEl ? statusEl.value : '';
+  const syncStatusEl = document.getElementById('at-sync-status');
+  const syncBtn = document.getElementById('btn-sync-at-now');
+
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (options.sync && !options.forceSync) params.set('sync', '1');
+  const query = params.toString() ? `?${params.toString()}` : '';
+
+  if (options.forceSync && syncBtn) {
+    syncBtn.disabled = true;
+    syncBtn.textContent = 'Đang lấy dữ liệu AT...';
+  }
+  if ((options.sync || options.forceSync) && syncStatusEl && !options.silent) {
+    syncStatusEl.textContent = 'Đang đồng bộ dữ liệu từ AT...';
+  }
+
   try {
-    const data = await apiFetch(`/api/users/${state.userId}/orders${query}`);
+    const data = options.forceSync
+      ? await apiFetch(`/api/users/${state.userId}/orders/sync${query}`, { method: 'POST' })
+      : await apiFetch(`/api/users/${state.userId}/orders${query}`);
+
+    if (typeof data.clickCount === 'number') {
+      const clickEl = document.getElementById('stat-click-count');
+      if (clickEl) clickEl.textContent = new Intl.NumberFormat('vi-VN').format(data.clickCount);
+    }
+
     if (data.summary) {
+      const totalOrdersEl = document.getElementById('stat-total-orders');
+      const totalOrderAmtEl = document.getElementById('stat-total-order-amount');
+      const totalCashbackEl = document.getElementById('stat-total-cashback');
+      if (totalOrdersEl) {
+        totalOrdersEl.textContent = `${data.summary.totalOrders ?? ((data.summary.pendingCount || 0) + (data.summary.approvedCount || 0) + (data.summary.rejectedCount || 0))} đơn`;
+      }
+      if (totalOrderAmtEl) {
+        totalOrderAmtEl.textContent = formatVnd(data.summary.totalOrderAmount || 0);
+      }
+      if (totalCashbackEl) {
+        totalCashbackEl.textContent = formatVnd(data.summary.totalCashback || 0);
+      }
       document.getElementById('stat-pending-amount').textContent = formatVnd(data.summary.pendingCashback || 0);
-      document.getElementById('stat-pending-count').textContent = `${data.summary.pendingCount || 0} đơn hàng`;
+      document.getElementById('stat-pending-count').textContent = `${data.summary.pendingCount || 0} đơn tạm duyệt`;
       document.getElementById('stat-approved-amount').textContent = formatVnd(data.summary.approvedCashback || 0);
-      document.getElementById('stat-approved-count').textContent = `${data.summary.approvedCount || 0} đơn thành công`;
+      document.getElementById('stat-approved-count').textContent = `${data.summary.approvedCount || 0} đơn phê duyệt`;
       document.getElementById('stat-rejected-amount').textContent = formatVnd(data.summary.rejectedCashback || 0);
       document.getElementById('stat-rejected-count').textContent = `${data.summary.rejectedCount || 0} đơn bị hủy`;
     }
+
+    if (syncStatusEl && data.sync) {
+      const timeStr = new Date(data.sync.syncedAt || Date.now()).toLocaleTimeString('vi-VN');
+      if (data.sync.synced) {
+        syncStatusEl.textContent = `Đã đồng bộ AT lúc ${timeStr}`;
+      } else if (data.sync.reason === 'cooldown') {
+        syncStatusEl.textContent = `Dữ liệu AT cập nhật lúc ${timeStr}`;
+      } else if (data.sync.error) {
+        syncStatusEl.textContent = `Cập nhật gần nhất: ${timeStr}`;
+      }
+      if ((data.sync.summary?.inserted || 0) > 0 || (data.sync.summary?.updated || 0) > 0) {
+        loadUser();
+        loadWithdrawals();
+      }
+    }
+
     const items = data.items || [];
     if (items.length === 0) {
-      list.innerHTML = '<p class="muted">Bạn chưa có đơn hàng hoàn tiền nào.</p>';
+      list.innerHTML = '<p class="muted">Chưa có đơn hàng nào được ghi nhận từ AT.</p>';
       return;
     }
     list.innerHTML = items
@@ -346,22 +425,33 @@ async function loadOrders() {
         <div>
           <strong>Đơn #${o.shopeeOrderId}</strong>
           <div class="muted" style="font-size:13px">
-            Giá trị đơn: ${formatVnd(o.orderAmount)} · ${new Date(o.updatedAt).toLocaleDateString('vi-VN')}
+            Giá trị đơn hàng: ${formatVnd(o.orderAmount)} · ${new Date(o.updatedAt).toLocaleString('vi-VN')}
           </div>
         </div>
         <div class="order-right">
-          <div class="cashback-plus">+${formatVnd(o.userCashback)}</div>
+          <div class="cashback-plus" title="Hoa hồng hoàn cho bạn">+${formatVnd(o.userCashback)}</div>
           ${friendlyStatusBadge(o.status)}
         </div>
       </div>`
       )
       .join('');
   } catch {
-    list.innerHTML = '<p class="muted">Không tải được lịch sử đơn hàng.</p>';
+    if (!options.silent) {
+      list.innerHTML = '<p class="muted">Không tải được dữ liệu theo dõi đơn hàng.</p>';
+    }
+    if (syncStatusEl) {
+      syncStatusEl.textContent = 'Không thể đồng bộ AT lúc này';
+    }
+  } finally {
+    if (options.forceSync && syncBtn) {
+      syncBtn.disabled = false;
+      syncBtn.textContent = 'Cập nhật AT ngay';
+    }
   }
 }
 
 function withdrawalStatusBadge(status) {
+  if (status === 'CREDITED') return '<span class="badge badge-success">Đã cộng vào ví</span>';
   if (status === 'PAID') return '<span class="badge badge-success">Đã rút thành công</span>';
   if (status === 'CANCELLED') return '<span class="badge badge-danger">Đã hủy</span>';
   return '<span class="badge badge-warning">Đang chờ chuyển</span>';
@@ -369,50 +459,67 @@ function withdrawalStatusBadge(status) {
 
 async function loadWithdrawals() {
   const box = document.getElementById('withdrawals-list');
+  const filterEl = document.getElementById('wallet-history-filter');
+  const filterType = filterEl ? filterEl.value : 'all';
   const available = Number(state.user?.availableBalance || 0);
-  document.getElementById('stat-ready-amount').textContent = formatVnd(available);
+  const readyEl = document.getElementById('stat-ready-amount');
+  if (readyEl) readyEl.textContent = formatVnd(available);
 
   try {
-    const data = await apiFetch(`/api/users/${state.userId}/withdrawals`);
+    const data = await apiFetch(
+      `/api/users/${state.userId}/wallet-history?type=${encodeURIComponent(filterType)}`
+    );
     if (data.summary) {
-      document.getElementById('stat-withdrawn-amount').textContent = formatVnd(data.summary.paidAmount || 0);
-      document.getElementById('stat-withdrawn-count').textContent = `${data.summary.paidCount || 0} lần rút thành công`;
-      if (data.summary.requestedCount > 0) {
-        document.getElementById('stat-ready-sub').textContent =
-          `Đang chờ chuyển: ${formatVnd(data.summary.requestedAmount)}`;
-      } else {
-        document.getElementById('stat-ready-sub').textContent = 'Sẵn sàng rút từ 50.000 ₫';
+      document.getElementById('stat-withdrawn-amount').textContent = formatVnd(data.summary.totalWithdrawn || 0);
+      document.getElementById('stat-withdrawn-count').textContent = `${data.summary.withdrawnCount || 0} lần rút thành công`;
+      const readySubEl = document.getElementById('stat-ready-sub');
+      if (readySubEl) {
+        if ((data.summary.pendingWithdrawCount || 0) > 0) {
+          readySubEl.textContent = `Khả dụng: ${formatVnd(available)} · Chờ chuyển: ${formatVnd(data.summary.pendingWithdrawAmount || 0)}`;
+        } else {
+          readySubEl.textContent = `Khả dụng: ${formatVnd(available)}`;
+        }
       }
     }
     const items = data.items || [];
     if (items.length === 0) {
-      box.innerHTML = '<p class="muted">Bạn chưa có lệnh rút tiền nào.</p>';
+      box.innerHTML = '<p class="muted">Bạn chưa có giao dịch nạp rút nào.</p>';
       return;
     }
     box.innerHTML = items
-      .map((w) => {
-        const bank = w.bankInfoSnapshot
-          ? `${w.bankInfoSnapshot.bankName} •••• ${String(w.bankInfoSnapshot.accountNumber || '').slice(-4)}`
-          : 'Ngân hàng đã liên kết';
+      .map((tx) => {
+        const isDeposit = tx.type === 'deposit';
+        const amountText = isDeposit ? `+${formatVnd(tx.amount)}` : `-${formatVnd(tx.amount)}`;
+        const amountStyle = isDeposit ? 'color:#15803d' : 'color:#1d4ed8';
         return `
       <div class="order-row">
         <div>
-          <strong>Lệnh rút #${w.id}</strong>
+          <strong>${tx.title}</strong>
           <div class="muted" style="font-size:13px">
-            ${bank} · ${new Date(w.createdAt).toLocaleString('vi-VN')}
+            ${tx.subtitle} · ${new Date(tx.createdAt).toLocaleString('vi-VN')}
           </div>
         </div>
         <div class="order-right">
-          <div class="cashback-plus" style="color:#1d4ed8">-${formatVnd(w.amount)}</div>
-          ${withdrawalStatusBadge(w.status)}
+          <div class="cashback-plus" style="${amountStyle}">${amountText}</div>
+          ${withdrawalStatusBadge(tx.status)}
         </div>
       </div>`;
       })
       .join('');
   } catch {
-    box.innerHTML = '<p class="muted">Không tải được lịch sử rút tiền.</p>';
+    box.innerHTML = '<p class="muted">Không tải được lịch sử nạp rút.</p>';
   }
 }
+
+document.getElementById('btn-sync-at-now')?.addEventListener('click', () => {
+  if (!state.userId) return;
+  loadOrders({ forceSync: true });
+});
+
+document.getElementById('wallet-history-filter')?.addEventListener('change', () => {
+  if (!state.userId) return;
+  loadWithdrawals();
+});
 
 document.querySelectorAll('.order-stat-card[data-filter-status]').forEach((card) => {
   card.addEventListener('click', () => {
@@ -506,10 +613,19 @@ function renderRecentLinks() {
             <div class="muted" style="font-size:12px;word-break:break-all;margin-top:2px" title="${fullUrl.replace(/"/g, '&quot;')}">${displayUrl}</div>
           </div>
         </div>
-        <a class="btn btn-ghost" href="${l.shortAffUrl}" target="_blank" rel="noreferrer" style="flex-shrink:0">Mua lại →</a>
+        <a class="btn btn-ghost recent-link-open" data-link-id="${l.id}" href="${l.shortAffUrl}" target="_blank" rel="noreferrer" style="flex-shrink:0">Mua lại →</a>
       </div>`;
     })
     .join('');
+
+  box.querySelectorAll('.recent-link-open').forEach((anchor) => {
+    anchor.addEventListener('click', () => {
+      const linkId = anchor.dataset.linkId;
+      if (linkId) {
+        fetch(`/api/links/${encodeURIComponent(linkId)}/click`, { method: 'POST' }).catch(() => {});
+      }
+    });
+  });
 
   if (recentLinksCache.length > 3) {
     toggleBtn.classList.remove('hidden');

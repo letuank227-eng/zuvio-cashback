@@ -24,7 +24,7 @@ const envSchema = z.object({
   PLAYWRIGHT_NAV_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
 
   CASHBACK_RATE: z.coerce.number().min(0).max(1).default(0.8),
-  CONVERSION_SYNC_CRON: z.string().default('0 */2 * * *'),
+  CONVERSION_SYNC_CRON: z.string().default('*/2 * * * *'),
   CONVERSION_SYNC_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   HEALTH_CHECK_CRON: z.string().default('*/30 * * * *'),
 

@@ -154,6 +154,10 @@ export class OrderRepository {
     userId: number,
     client: DbClient = this.defaultClient
   ): Promise<{
+    totalOrders: number;
+    totalOrderAmount: number;
+    totalCommission: number;
+    totalCashback: number;
     pendingCount: number;
     pendingCashback: number;
     approvedCount: number;
@@ -164,9 +168,16 @@ export class OrderRepository {
     const result = await client.query<{
       status: OrderStatus;
       cnt: string | number;
+      total_order_amount: string | number;
+      total_commission: string | number;
       total_cashback: string | number;
     }>(
-      `SELECT status, COUNT(*) AS cnt, COALESCE(SUM(user_cashback), 0) AS total_cashback
+      `SELECT
+         status,
+         COUNT(*) AS cnt,
+         COALESCE(SUM(order_amount), 0) AS total_order_amount,
+         COALESCE(SUM(total_commission), 0) AS total_commission,
+         COALESCE(SUM(user_cashback), 0) AS total_cashback
        FROM orders
        WHERE user_id = $1
        GROUP BY status`,
@@ -174,6 +185,10 @@ export class OrderRepository {
     );
 
     const summary = {
+      totalOrders: 0,
+      totalOrderAmount: 0,
+      totalCommission: 0,
+      totalCashback: 0,
       pendingCount: 0,
       pendingCashback: 0,
       approvedCount: 0,
@@ -184,16 +199,24 @@ export class OrderRepository {
 
     for (const row of result.rows) {
       const count = Number(row.cnt) || 0;
-      const amount = parseDbMoney(row.total_cashback);
+      const orderAmount = parseDbMoney(row.total_order_amount);
+      const commission = parseDbMoney(row.total_commission);
+      const cashback = parseDbMoney(row.total_cashback);
+
+      summary.totalOrders += count;
+      summary.totalOrderAmount += orderAmount;
+      summary.totalCommission += commission;
+      summary.totalCashback += cashback;
+
       if (row.status === 'PENDING') {
         summary.pendingCount = count;
-        summary.pendingCashback = amount;
+        summary.pendingCashback = cashback;
       } else if (row.status === 'APPROVED') {
         summary.approvedCount = count;
-        summary.approvedCashback = amount;
+        summary.approvedCashback = cashback;
       } else if (row.status === 'REJECTED') {
         summary.rejectedCount = count;
-        summary.rejectedCashback = amount;
+        summary.rejectedCashback = cashback;
       }
     }
 

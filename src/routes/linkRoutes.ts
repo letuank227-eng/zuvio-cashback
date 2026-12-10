@@ -65,6 +65,7 @@ export function createLinkRoutes(deps: {
       if (!payload.forceRefresh) {
         const cached = await linkRepo.findLatestByUserAndOriginalUrl(user.id, normalizedUrl);
         if (cached) {
+          await linkRepo.incrementClickCount?.(cached.id).catch(() => {});
           const platform = detectMerchantPlatform(normalizedUrl);
           const realPreview =
             env.AFFILIATE_PROVIDER === 'accesstrade' &&
@@ -269,6 +270,15 @@ export function createLinkRoutes(deps: {
       const offset = Math.max(Number(req.query.offset ?? 0), 0);
       const links = await linkRepo.listByUserId(userId, limit, offset);
       res.json({ items: links, limit, offset });
+    })
+  );
+
+  router.post(
+    '/api/links/:id/click',
+    asyncHandler(async (req, res) => {
+      const linkId = parsePositiveIntParam(req.params.id, 'link id');
+      await linkRepo.incrementClickCount?.(linkId).catch(() => {});
+      res.json({ ok: true });
     })
   );
 
