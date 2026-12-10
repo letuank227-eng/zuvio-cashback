@@ -11,7 +11,7 @@ export interface ImmediateSyncResult {
   error?: string;
 }
 
-const AUTO_COOLDOWN_MS = 15_000;
+const AUTO_COOLDOWN_MS = 10_000;
 const FORCE_COOLDOWN_MS = 5_000;
 const SYNC_TIMEOUT_MS = 8_000;
 

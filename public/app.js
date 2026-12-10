@@ -126,27 +126,20 @@ function friendlyStatusBadge(status) {
 
 let ordersAutoPollTimer = null;
 
-function stopOrdersAutoPoll() {
-  if (ordersAutoPollTimer) {
-    clearInterval(ordersAutoPollTimer);
-    ordersAutoPollTimer = null;
-  }
-}
-
 function startOrdersAutoPoll() {
-  stopOrdersAutoPoll();
+  if (ordersAutoPollTimer) return;
   ordersAutoPollTimer = setInterval(() => {
-    const ordersTab = document.getElementById('tab-orders');
-    if (
-      state.userId &&
-      ordersTab &&
-      ordersTab.classList.contains('active') &&
-      document.visibilityState === 'visible'
-    ) {
+    if (state.userId && document.visibilityState === 'visible') {
       loadOrders({ sync: true, silent: true });
     }
-  }, 30_000);
+  }, 15_000);
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (state.userId && document.visibilityState === 'visible') {
+    loadOrders({ sync: true, silent: true });
+  }
+});
 
 function switchTab(tabName) {
   if ((tabName === 'orders' || tabName === 'wallet-history' || tabName === 'account' || tabName === 'referral') && !state.userId) {
@@ -167,9 +160,6 @@ function switchTab(tabName) {
   if (tabName === 'orders') {
     loadOrders({ sync: true });
     loadRecentLinks();
-    startOrdersAutoPoll();
-  } else {
-    stopOrdersAutoPoll();
   }
   if (tabName === 'wallet-history') {
     loadWithdrawals();
@@ -282,6 +272,7 @@ async function loadUser() {
   try {
     const user = await apiFetch(`/api/users/${state.userId}`);
     applyUserToUi(user);
+    startOrdersAutoPoll();
   } catch {
     document.getElementById('header-user-name').textContent = 'Khách';
   }
@@ -354,25 +345,18 @@ async function loadOrders(options = {}) {
   const statusEl = document.getElementById('order-status-filter');
   const status = statusEl ? statusEl.value : '';
   const syncStatusEl = document.getElementById('at-sync-status');
-  const syncBtn = document.getElementById('btn-sync-at-now');
 
   const params = new URLSearchParams();
   if (status) params.set('status', status);
-  if (options.sync && !options.forceSync) params.set('sync', '1');
+  if (options.sync) params.set('sync', '1');
   const query = params.toString() ? `?${params.toString()}` : '';
 
-  if (options.forceSync && syncBtn) {
-    syncBtn.disabled = true;
-    syncBtn.textContent = 'Đang cập nhật...';
-  }
-  if ((options.sync || options.forceSync) && syncStatusEl && !options.silent) {
-    syncStatusEl.textContent = 'Đang đồng bộ dữ liệu đơn hàng...';
+  if (options.sync && syncStatusEl && !options.silent) {
+    syncStatusEl.textContent = 'Đang tự động đồng bộ dữ liệu...';
   }
 
   try {
-    const data = options.forceSync
-      ? await apiFetch(`/api/users/${state.userId}/orders/sync${query}`, { method: 'POST' })
-      : await apiFetch(`/api/users/${state.userId}/orders${query}`);
+    const data = await apiFetch(`/api/users/${state.userId}/orders${query}`);
 
     if (typeof data.clickCount === 'number') {
       const clickEl = document.getElementById('stat-click-count');
@@ -442,12 +426,7 @@ async function loadOrders(options = {}) {
       list.innerHTML = '<p class="muted">Không tải được dữ liệu theo dõi đơn hàng.</p>';
     }
     if (syncStatusEl) {
-      syncStatusEl.textContent = 'Không thể đồng bộ dữ liệu lúc này';
-    }
-  } finally {
-    if (options.forceSync && syncBtn) {
-      syncBtn.disabled = false;
-      syncBtn.textContent = 'Cập nhật ngay';
+      syncStatusEl.textContent = 'Tự động cập nhật theo thời gian thực';
     }
   }
 }
@@ -521,11 +500,6 @@ async function loadWithdrawals() {
     box.innerHTML = '<p class="muted">Không tải được lịch sử nạp rút.</p>';
   }
 }
-
-document.getElementById('btn-sync-at-now')?.addEventListener('click', () => {
-  if (!state.userId) return;
-  loadOrders({ forceSync: true });
-});
 
 document.getElementById('wallet-history-filter')?.addEventListener('change', () => {
   if (!state.userId) return;
