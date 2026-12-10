@@ -149,8 +149,8 @@ function startOrdersAutoPoll() {
 }
 
 function switchTab(tabName) {
-  if ((tabName === 'orders' || tabName === 'account' || tabName === 'referral') && !state.userId) {
-    requireLoggedIn('Vui lòng đăng nhập hoặc đăng ký tài khoản để xem thông tin tài khoản, theo dõi đơn hàng và mã giới thiệu của bạn.');
+  if ((tabName === 'orders' || tabName === 'wallet-history' || tabName === 'account' || tabName === 'referral') && !state.userId) {
+    requireLoggedIn('Vui lòng đăng nhập hoặc đăng ký tài khoản để xem thông tin tài khoản, theo dõi đơn hàng, lịch sử nạp rút và mã giới thiệu của bạn.');
     return;
   }
   document.body.classList.toggle('tab-not-home', tabName !== 'home');
@@ -166,11 +166,13 @@ function switchTab(tabName) {
   }
   if (tabName === 'orders') {
     loadOrders({ sync: true });
-    loadWithdrawals();
     loadRecentLinks();
     startOrdersAutoPoll();
   } else {
     stopOrdersAutoPoll();
+  }
+  if (tabName === 'wallet-history') {
+    loadWithdrawals();
   }
   if (tabName === 'referral' && state.userId) {
     loadUserReferrals(state.userId);
@@ -470,15 +472,24 @@ async function loadWithdrawals() {
       `/api/users/${state.userId}/wallet-history?type=${encodeURIComponent(filterType)}`
     );
     if (data.summary) {
-      document.getElementById('stat-withdrawn-amount').textContent = formatVnd(data.summary.totalWithdrawn || 0);
-      document.getElementById('stat-withdrawn-count').textContent = `${data.summary.withdrawnCount || 0} lần rút thành công`;
+      const depositedEl = document.getElementById('wallet-stat-deposited');
+      const depositedCountEl = document.getElementById('wallet-stat-deposited-count');
+      if (depositedEl) depositedEl.textContent = formatVnd(data.summary.totalDeposited || 0);
+      if (depositedCountEl) depositedCountEl.textContent = `${data.summary.depositCount || 0} lần cộng tiền`;
+
+      const withdrawnEl = document.getElementById('stat-withdrawn-amount');
+      const withdrawnCountEl = document.getElementById('stat-withdrawn-count');
+      if (withdrawnEl) withdrawnEl.textContent = formatVnd(data.summary.totalWithdrawn || 0);
+      if (withdrawnCountEl) withdrawnCountEl.textContent = `${data.summary.withdrawnCount || 0} lần rút thành công`;
+
+      const pendingWdEl = document.getElementById('wallet-stat-pending-withdraw');
+      const pendingWdCountEl = document.getElementById('wallet-stat-pending-count');
+      if (pendingWdEl) pendingWdEl.textContent = formatVnd(data.summary.pendingWithdrawAmount || 0);
+      if (pendingWdCountEl) pendingWdCountEl.textContent = `${data.summary.pendingWithdrawCount || 0} lệnh chờ xử lý`;
+
       const readySubEl = document.getElementById('stat-ready-sub');
       if (readySubEl) {
-        if ((data.summary.pendingWithdrawCount || 0) > 0) {
-          readySubEl.textContent = `Khả dụng: ${formatVnd(available)} · Chờ chuyển: ${formatVnd(data.summary.pendingWithdrawAmount || 0)}`;
-        } else {
-          readySubEl.textContent = `Khả dụng: ${formatVnd(available)}`;
-        }
+        readySubEl.textContent = `Khả dụng: ${formatVnd(available)}`;
       }
     }
     const items = data.items || [];

@@ -98,6 +98,7 @@
         <button class="nav-pill active" data-tab="home" type="button">Trang chủ</button>
         <button class="nav-pill" data-tab="deals" type="button">Mã giảm giá</button>
         <button class="nav-pill" data-tab="orders" type="button">Theo dõi</button>
+        <button class="nav-pill" data-tab="wallet-history" type="button">Lịch sử nạp rút</button>
         <button class="nav-pill" data-tab="account" type="button">Tài khoản &amp; Ngân hàng</button>
       </nav>
 
@@ -119,6 +120,7 @@
             <button class="user-menu-item nav-pill active" data-tab="home" type="button">Trang chủ</button>
             <button class="user-menu-item nav-pill" data-tab="deals" type="button">Mã giảm giá</button>
             <button class="user-menu-item nav-pill" data-tab="orders" type="button">Theo dõi</button>
+            <button class="user-menu-item nav-pill" data-tab="wallet-history" type="button">Lịch sử nạp rút</button>
             <button class="user-menu-item nav-pill" data-tab="referral" type="button">Mã giới thiệu</button>
             <button class="user-menu-item nav-pill" data-tab="guide" type="button">Cẩm nang &amp; Quy định</button>
             <button class="user-menu-item nav-pill" data-tab="account" type="button">Tài khoản &amp; Ngân hàng</button>
@@ -358,11 +360,6 @@
               <strong id="stat-rejected-amount" style="font-size:18px;color:#b91c1c;display:block">0 ₫</strong>
               <span id="stat-rejected-count" class="muted" style="font-size:12px">0 đơn bị hủy</span>
             </button>
-            <div style="padding:14px;border-radius:14px;border:1px solid #dbeafe;background:#eff6ff">
-              <div class="muted" style="font-size:12px;margin-bottom:4px">Số tiền đã rút</div>
-              <strong id="stat-withdrawn-amount" style="font-size:18px;color:#1d4ed8;display:block">0 ₫</strong>
-              <span id="stat-withdrawn-count" class="muted" style="font-size:12px">0 lần rút thành công</span>
-            </div>
           </div>
         </div>
 
@@ -389,9 +386,55 @@
 
         <div class="card">
           <div class="section-head">
+            <h3>Link mua sắm gần đây</h3>
+          </div>
+          <div id="recent-links-list" class="recent-links-list">
+            <p class="muted">Chưa có link nào</p>
+          </div>
+          <button id="btn-toggle-recent-links" class="btn btn-ghost hidden" type="button" style="width:100%;margin-top:12px">
+            Xem thêm
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB: WALLET HISTORY / LICH SU NAP RUT -->
+      <section id="tab-wallet-history" class="tab-panel">
+        <div class="card" style="margin-bottom:16px">
+          <div class="section-head" style="margin-bottom:12px">
+            <div>
+              <h3 style="margin-bottom:2px">Tổng quan nạp &amp; rút</h3>
+              <p class="muted" style="margin:0;font-size:13px">Theo dõi tiền hoàn được cộng vào ví và các lệnh rút về ngân hàng</p>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px">
+            <div style="padding:14px;border-radius:14px;border:1px solid #bbf7d0;background:#f0fdf4">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Tổng đã nạp vào ví</div>
+              <strong id="wallet-stat-deposited" style="font-size:18px;color:#15803d;display:block">0 ₫</strong>
+              <span id="wallet-stat-deposited-count" class="muted" style="font-size:12px">0 lần cộng tiền</span>
+            </div>
+            <div style="padding:14px;border-radius:14px;border:1px solid #dbeafe;background:#eff6ff">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Tổng đã rút thành công</div>
+              <strong id="stat-withdrawn-amount" style="font-size:18px;color:#1d4ed8;display:block">0 ₫</strong>
+              <span id="stat-withdrawn-count" class="muted" style="font-size:12px">0 lần rút thành công</span>
+            </div>
+            <div style="padding:14px;border-radius:14px;border:1px solid #fde68a;background:#fffbeb">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Đang chờ chuyển</div>
+              <strong id="wallet-stat-pending-withdraw" style="font-size:18px;color:#b45309;display:block">0 ₫</strong>
+              <span id="wallet-stat-pending-count" class="muted" style="font-size:12px">0 lệnh chờ xử lý</span>
+            </div>
+            <div style="padding:14px;border-radius:14px;border:1px solid #fed7aa;background:#fff7ed">
+              <div class="muted" style="font-size:12px;margin-bottom:4px">Số dư khả dụng</div>
+              <strong id="stat-ready-amount" style="font-size:18px;color:#ea580c;display:block">0 ₫</strong>
+              <span class="muted" style="font-size:12px">Rút tối thiểu từ 50.000 ₫</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
             <div>
               <h3>Lịch sử nạp rút</h3>
-              <p class="muted" style="margin:2px 0 0;font-size:13px">Theo dõi tiền hoàn cộng vào ví (nạp) và các lệnh rút về ngân hàng (rút)</p>
+              <p class="muted" style="margin:2px 0 0;font-size:13px">Chi tiết tiền hoàn cộng vào ví (nạp) và lệnh rút về ngân hàng (rút)</p>
             </div>
             <div class="order-controls">
               <select id="wallet-history-filter">
@@ -404,18 +447,6 @@
           <div id="withdrawals-list" class="orders-list">
             <p class="muted">Chưa có giao dịch nạp rút nào.</p>
           </div>
-        </div>
-
-        <div class="card">
-          <div class="section-head">
-            <h3>Link mua sắm gần đây</h3>
-          </div>
-          <div id="recent-links-list" class="recent-links-list">
-            <p class="muted">Chưa có link nào</p>
-          </div>
-          <button id="btn-toggle-recent-links" class="btn btn-ghost hidden" type="button" style="width:100%;margin-top:12px">
-            Xem thêm
-          </button>
         </div>
       </section>
 
