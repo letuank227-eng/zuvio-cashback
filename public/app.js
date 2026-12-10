@@ -363,10 +363,10 @@ async function loadOrders(options = {}) {
 
   if (options.forceSync && syncBtn) {
     syncBtn.disabled = true;
-    syncBtn.textContent = 'Đang lấy dữ liệu AT...';
+    syncBtn.textContent = 'Đang cập nhật...';
   }
   if ((options.sync || options.forceSync) && syncStatusEl && !options.silent) {
-    syncStatusEl.textContent = 'Đang đồng bộ dữ liệu từ AT...';
+    syncStatusEl.textContent = 'Đang đồng bộ dữ liệu đơn hàng...';
   }
 
   try {
@@ -403,9 +403,9 @@ async function loadOrders(options = {}) {
     if (syncStatusEl && data.sync) {
       const timeStr = new Date(data.sync.syncedAt || Date.now()).toLocaleTimeString('vi-VN');
       if (data.sync.synced) {
-        syncStatusEl.textContent = `Đã đồng bộ AT lúc ${timeStr}`;
+        syncStatusEl.textContent = `Đã đồng bộ lúc ${timeStr}`;
       } else if (data.sync.reason === 'cooldown') {
-        syncStatusEl.textContent = `Dữ liệu AT cập nhật lúc ${timeStr}`;
+        syncStatusEl.textContent = `Dữ liệu cập nhật lúc ${timeStr}`;
       } else if (data.sync.error) {
         syncStatusEl.textContent = `Cập nhật gần nhất: ${timeStr}`;
       }
@@ -417,7 +417,7 @@ async function loadOrders(options = {}) {
 
     const items = data.items || [];
     if (items.length === 0) {
-      list.innerHTML = '<p class="muted">Chưa có đơn hàng nào được ghi nhận từ AT.</p>';
+      list.innerHTML = '<p class="muted">Chưa có đơn hàng nào được ghi nhận.</p>';
       return;
     }
     list.innerHTML = items
@@ -442,12 +442,12 @@ async function loadOrders(options = {}) {
       list.innerHTML = '<p class="muted">Không tải được dữ liệu theo dõi đơn hàng.</p>';
     }
     if (syncStatusEl) {
-      syncStatusEl.textContent = 'Không thể đồng bộ AT lúc này';
+      syncStatusEl.textContent = 'Không thể đồng bộ dữ liệu lúc này';
     }
   } finally {
     if (options.forceSync && syncBtn) {
       syncBtn.disabled = false;
-      syncBtn.textContent = 'Cập nhật AT ngay';
+      syncBtn.textContent = 'Cập nhật ngay';
     }
   }
 }
